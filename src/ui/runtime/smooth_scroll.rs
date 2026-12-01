@@ -4,7 +4,8 @@
 //! gardant la vitesse acquise (raccord sans à-coup, comme `UpdateTarget` de Chromium) :
 //! une rotation continue de la molette donne un mouvement continu, pas une suite
 //! d'élans. Le défilement précis (pavé tactile, `UiEvent::Scroll`) reste immédiat, comme
-//! les mouvements réduits.
+//! les mouvements réduits ; au lâcher des doigts ([`UiRuntime::fling`]), le conteneur
+//! continue sur son élan et ralentit jusqu'à l'arrêt.
 use super::*;
 use std::time::Duration;
 
@@ -17,6 +18,16 @@ const REQUEST_DURATION: Duration = Duration::from_millis(450);
 const FRAME: Duration = Duration::from_nanos(16_666_667);
 /// Pente initiale (normalisée) maximale : au-delà, la courbe dépasserait sa cible.
 const MAX_SLOPE: f32 = 3.;
+/// Élan d'un pavé tactile : distance parcourue après le lâcher, en secondes de la vitesse
+/// de départ (frottement proche de Firefox). La sortie cubique part de cette vitesse :
+/// sa durée vaut trois fois ce temps.
+const FLING_TIME: f32 = 0.45;
+/// Vitesse en deçà de laquelle le lâcher n'a pas d'élan (pixels par seconde).
+const FLING_MIN: f32 = 60.;
+/// Vitesse d'élan maximale (pixels par seconde).
+const FLING_MAX: f32 = 9000.;
+/// Le lâcher suit de près le dernier mouvement du geste.
+const FLING_RECENT: Duration = Duration::from_millis(250);
 
 /// Glissement en cours d'un conteneur.
 #[derive(Clone, Copy)]
@@ -31,6 +42,8 @@ pub(super) struct SmoothScroll {
     slope: f32,
     /// Réveil demandé pour l'image suivante (simple indication de cadence).
     next: Instant,
+    /// Élan d'un pavé tactile : un clic ou un nouveau geste l'arrête.
+    momentum: bool,
 }
 
 impl SmoothScroll {
@@ -98,6 +111,7 @@ impl SmoothScroll {
             duration,
             slope,
             next: now,
+            momentum: false,
         }
     }
 }
@@ -321,6 +335,61 @@ impl UiRuntime {
             return;
         };
         self.glide_by(id, offset - base, REQUEST_DURATION);
+    }
+
+    /// Fingers lifted from a touchpad at `velocity_x` / `velocity_y` (logical pixels per
+    /// second, positive = right / down): the container the gesture was scrolling keeps
+    /// moving and slows down to a stop, as in browsers. Backends whose system does not
+    /// provide this momentum itself (Linux) call it at the end of the gesture; nothing
+    /// happens with reduced motion, without a recent touchpad scroll, or below a minimal
+    /// speed.
+    pub fn fling(&mut self, velocity_x: f32, velocity_y: f32) -> EventResult {
+        let mut result = EventResult::default();
+        let Some((id, at)) = self.components.scrolls.precise.take() else {
+            return result;
+        };
+        if self.motions.reduced || self.has_capture() || at.elapsed() > FLING_RECENT {
+            return result;
+        }
+        let Some(s) = self
+            .root
+            .as_ref()
+            .and_then(|r| r.find(id))
+            .and_then(|n| n.scroll)
+        else {
+            return result;
+        };
+        let velocity = if s.axis == Axis::Horizontal {
+            velocity_x
+        } else {
+            velocity_y
+        };
+        if !velocity.is_finite() || velocity.abs() < FLING_MIN {
+            return result;
+        }
+        let velocity = velocity.clamp(-FLING_MAX, FLING_MAX);
+        let to = (s.offset + velocity * FLING_TIME).clamp(0., s.max_offset());
+        if (to - s.offset).abs() < 0.5 {
+            return result;
+        }
+        if let Some(other) = self.components.scrolls.smooth.filter(|m| m.id != id) {
+            self.scroll_to(other.id, other.to);
+        }
+        let now = Instant::now().max(self.motions.time());
+        let duration = Duration::from_secs_f32(FLING_TIME * MAX_SLOPE);
+        let mut glide = SmoothScroll::new(id, (s.offset, to), velocity, duration, now);
+        glide.momentum = true;
+        self.components.scrolls.smooth = Some(glide);
+        self.invalidation.repaint = true;
+        result.repaint = true;
+        result
+    }
+
+    /// Un clic ou un nouveau geste arrête l'élan là où il est.
+    pub(super) fn stop_momentum(&mut self) {
+        if self.components.scrolls.smooth.is_some_and(|m| m.momentum) {
+            self.components.scrolls.smooth = None;
+        }
     }
 
     /// Prochaine image d'un glissement en cours.

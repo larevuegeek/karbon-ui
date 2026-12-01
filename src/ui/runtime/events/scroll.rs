@@ -29,6 +29,7 @@ impl UiRuntime {
         let ids = hit
             .map(|hit| self.scroll_ancestors(hit.id()))
             .unwrap_or_default();
+        let mut recorded = false;
         for id in ids {
             let node = self.root.as_ref().unwrap().find(id).unwrap();
             let s = node.scroll.unwrap();
@@ -47,7 +48,12 @@ impl UiRuntime {
                 if self.components.scrolls.smooth.is_some_and(|m| m.id == id) {
                     self.components.scrolls.smooth = None;
                 }
-                self.scroll_to(id, s.offset + *delta)
+                let consumed = self.scroll_to(id, s.offset + *delta);
+                if consumed != 0. && !recorded {
+                    self.components.scrolls.precise = Some((id, std::time::Instant::now()));
+                    recorded = true;
+                }
+                consumed
             };
             *delta -= consumed;
             result.handled |= consumed != 0.;

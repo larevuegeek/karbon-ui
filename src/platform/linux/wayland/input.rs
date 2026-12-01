@@ -80,6 +80,11 @@ impl Wayland {
             wl_pointer::EV_AXIS => {
                 let axis = (event.uint(1) as usize).min(1);
                 self.seat.scroll.value[axis] += event.fixed(2);
+                self.seat.scroll.time = event.uint(0);
+            }
+            wl_pointer::EV_AXIS_STOP => {
+                self.seat.scroll.stop = true;
+                self.seat.scroll.time = event.uint(0);
             }
             wl_pointer::EV_AXIS_VALUE120 => {
                 let axis = (event.uint(0) as usize).min(1);
@@ -200,10 +205,29 @@ impl Wayland {
     /// Fin d'une trame du pointeur : défilement accumulé (crans de molette, sinon pixels
     /// d'un pavé tactile). Maj fait défiler horizontalement, comme sous Windows.
     fn scrolled(&mut self) {
-        let Scroll { value, value120 } = std::mem::take(&mut self.seat.scroll);
+        let Scroll {
+            value,
+            value120,
+            time,
+            stop,
+        } = std::mem::take(&mut self.seat.scroll);
         let Some(id) = self.seat.pointer_window else {
+            self.seat.momentum.clear();
             return;
         };
+        self.scroll_moved(id, value, value120, time);
+        // Doigts levés : le défilement continue sur son élan.
+        if stop && let Some((x, y)) = self.seat.momentum.released(time) {
+            self.with(id, |w| w.session.fling(x, y));
+        }
+    }
+    fn scroll_moved(
+        &mut self,
+        id: crate::window::WindowId,
+        value: [f64; 2],
+        value120: [i32; 2],
+        time: u32,
+    ) {
         let delta = |axis: usize| {
             if value120[axis] != 0 {
                 value120[axis] as f32 / 120. * NOTCH[axis]
@@ -215,6 +239,11 @@ impl Wayland {
             return;
         };
         let position = self.seat.position;
+        if value120 != [0, 0] {
+            self.seat.momentum.clear();
+        } else {
+            self.seat.momentum.moved(time, x, y);
+        }
         // Crans de molette : glissement doux ; pixels d'un pavé tactile : immédiats.
         let event = if value120 != [0, 0] {
             UiEvent::Wheel {

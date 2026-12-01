@@ -76,6 +76,9 @@ pub(super) struct ScrollState {
     pub(super) smooth: Option<super::smooth_scroll::SmoothScroll>,
     /// L'événement de molette en cours de traitement vient d'un cran (`UiEvent::Wheel`).
     pub(super) wheel_smooth: bool,
+    /// Dernier conteneur déplacé par un défilement précis (pavé tactile), et quand : c'est
+    /// lui que l'élan du lâcher prolonge.
+    pub(super) precise: Option<(ElementId, std::time::Instant)>,
     /// Dernier jeton de `scroll_request` appliqué, par conteneur.
     pub(super) requests: HashMap<ElementId, u64>,
     /// Éléments qui demandaient à être amenés dans la vue (`scroll_into_view`) à la

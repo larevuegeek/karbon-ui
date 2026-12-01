@@ -194,6 +194,57 @@ fn a_wheel_notch_glides_to_its_target_and_notches_add_up() {
     near(scroll_metrics(&ui, 1).offset, 300.);
 }
 
+#[test]
+fn lifted_fingers_keep_scrolling_and_slow_down_to_a_stop() {
+    // Pavé tactile sous Linux : au lâcher, le conteneur que le geste faisait défiler
+    // continue sur son élan (vitesse × 0,45 s), puis s'arrête.
+    let mut ui = rows(Rc::new(Cell::new(0)));
+    let mut measure = Measure::default();
+    prepare(&mut ui, &mut measure);
+    let p = PointF { x: 30., y: 70. };
+    wheel(&mut ui, p, 0., 50.);
+    let t0 = std::time::Instant::now();
+    assert!(ui.fling(0., 1000.).repaint);
+    ui.event(UiEvent::Timer(t0 + std::time::Duration::from_millis(100)));
+    let early = scroll_metrics(&ui, 1).offset;
+    assert!(early > 50. && early < 500., "{early}");
+    ui.event(UiEvent::Timer(t0 + std::time::Duration::from_secs(3)));
+    near(scroll_metrics(&ui, 1).offset, 500.);
+    // Sans geste récent sur un conteneur, le lâcher n'a pas d'élan.
+    assert!(!ui.fling(0., 1000.).repaint);
+    near(scroll_metrics(&ui, 1).offset, 500.);
+}
+
+#[test]
+fn a_new_gesture_or_a_click_stops_the_momentum() {
+    let mut ui = rows(Rc::new(Cell::new(0)));
+    let mut measure = Measure::default();
+    prepare(&mut ui, &mut measure);
+    let p = PointF { x: 30., y: 70. };
+    let t0 = std::time::Instant::now();
+    let at = |ms: u64| t0 + std::time::Duration::from_millis(ms);
+    // Les doigts reviennent : le défilement suit le geste, l'élan ne reprend pas.
+    wheel(&mut ui, p, 0., 50.);
+    ui.fling(0., 1000.);
+    ui.event(UiEvent::Timer(at(100)));
+    let stopped = scroll_metrics(&ui, 1).offset;
+    wheel(&mut ui, p, 0., 10.);
+    ui.event(UiEvent::Timer(at(3000)));
+    near(scroll_metrics(&ui, 1).offset, stopped + 10.);
+    // Un clic l'arrête aussi.
+    ui.fling(0., 1000.);
+    ui.event(UiEvent::Timer(at(3100)));
+    let clicked = scroll_metrics(&ui, 1).offset;
+    ui.event(UiEvent::PointerDown(p));
+    ui.event(UiEvent::PointerUp(p));
+    ui.event(UiEvent::Timer(at(6000)));
+    near(scroll_metrics(&ui, 1).offset, clicked);
+    // Mouvements réduits : pas d'élan.
+    ui.set_reduced_motion(true);
+    wheel(&mut ui, p, 0., 10.);
+    assert!(!ui.fling(0., 1000.).repaint);
+}
+
 /// Cran de molette de 100 px vers le bas.
 fn notch(ui: &mut UiRuntime) {
     ui.event(UiEvent::Wheel {

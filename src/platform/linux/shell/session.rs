@@ -270,6 +270,12 @@ impl Session {
         self.dirty |= result.repaint;
         Ok(result)
     }
+    /// Doigts levés d'un pavé tactile à la vitesse `(x, y)` (pixels logiques par seconde).
+    pub fn fling(&mut self, velocity_x: f32, velocity_y: f32) -> crate::Result<()> {
+        self.prepare()?;
+        self.dirty |= self.runtime.fling(velocity_x, velocity_y).repaint;
+        Ok(())
+    }
     pub fn next_wake(&self) -> Option<Instant> {
         [self.runtime.next_wake(), self.refine_at, self.trim_at]
             .into_iter()

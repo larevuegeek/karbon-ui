@@ -6,6 +6,7 @@ use super::{
     protocol::{wl_compositor, wl_keyboard, wl_pointer, wl_seat, wl_surface},
 };
 use crate::platform::linux::shell::keyboard::Keys;
+use crate::platform::linux::shell::scroll::Momentum;
 use crate::{
     platform::linux::ffi::wayland::{
         wl_cursor_image_get_buffer, wl_cursor_theme_destroy, wl_cursor_theme_get_cursor,
@@ -25,6 +26,10 @@ pub(super) struct Scroll {
     /// Valeurs continues (pixels logiques) et crans (×120) : vertical, horizontal.
     pub value: [f64; 2],
     pub value120: [i32; 2],
+    /// Heure (millisecondes) du dernier mouvement ou de la fin de geste de la trame.
+    pub time: u32,
+    /// Doigts levés du pavé tactile (`axis_stop`).
+    pub stop: bool,
 }
 pub(super) struct Seat {
     pub seat: Ptr,
@@ -42,6 +47,8 @@ pub(super) struct Seat {
     pub keyboard_window: Option<WindowId>,
     pub keys: Keys,
     pub scroll: Scroll,
+    /// Derniers mouvements du pavé tactile, pour l'élan au lâcher.
+    pub momentum: Momentum,
     /// Thèmes chargés par taille en pixels, surface du curseur, curseur affiché.
     themes: Vec<(i32, Ptr)>,
     cursor_surface: Ptr,
@@ -61,6 +68,7 @@ impl Seat {
             keyboard_window: None,
             keys: Keys::new(),
             scroll: Scroll::default(),
+            momentum: Momentum::default(),
             themes: Vec::new(),
             cursor_surface: std::ptr::null_mut(),
             shown: None,

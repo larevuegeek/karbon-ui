@@ -426,6 +426,8 @@ impl UiRuntime {
                 delta_x,
                 delta_y,
             } => {
+                // Les doigts reprennent le défilement : l'élan s'arrête.
+                self.stop_momentum();
                 if !self.wheel_event(position, delta_x, delta_y, &mut result) {
                     return result;
                 }
@@ -445,7 +447,10 @@ impl UiRuntime {
 
             UiEvent::PointerMove(p) => self.pointer_move_event(p, &mut result),
 
-            UiEvent::PointerDown(p) => self.pointer_down_event(p, extend, &mut result),
+            UiEvent::PointerDown(p) => {
+                self.stop_momentum();
+                self.pointer_down_event(p, extend, &mut result)
+            }
 
             UiEvent::PointerUp(p) => self.pointer_up_event(p, &mut result),
 

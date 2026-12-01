@@ -176,6 +176,10 @@ sont pas encore transmises.
 `WheelEvent` est `karbon_ui::ui::runtime::WheelEvent` ; le gestionnaire est `'static`
 comme ceux de `onscroll` ou `oncontextmenu` : il capture des copies, pas `self`.
 
+L’élan d’un pavé tactile (le défilement qui continue après le lâcher des doigts, fourni
+par le système sous Windows et macOS, par karbon-ui sous Linux Wayland) ne relance que
+les conteneurs défilants : un geste pris par un `onwheel` s’arrête avec les doigts.
+
 ## 6. Animations
 
 Les animations d'entrée, d'état et les transitions s'écrivent **en CSS**
