@@ -75,6 +75,7 @@ impl Locale {
             Self::French | Self::Italian => {
                 format!("{day} {month} {year}, {hour:02}:{minute:02}")
             }
+            Self::Chinese => format!("{year}年{month}{day}日 {hour:02}:{minute:02}"),
         }
     }
 }

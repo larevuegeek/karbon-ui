@@ -40,7 +40,7 @@ fn press(
     at: PointF,
     graph: &Graph,
 ) -> GraphReply {
-    let found = hit(graph, &state.view, state.size, at);
+    let found = hit(state, graph, at);
     match event.button {
         Some(PointerButton::Middle) => {
             state.drag = Some(Drag::Pan { last: at });
@@ -63,6 +63,11 @@ fn press(
         // Sans bouton, ou les boutons 4 et 5 : rien pour la toile.
         _ => return GraphReply::default(),
     }
+    if state.extended
+        && let Some(reply) = super::extra_gestures::press(state, event, at, found)
+    {
+        return reply;
+    }
     match found {
         Hit::Minimap => {
             let map = Minimap::of(graph, &state.view, state.size);
@@ -73,8 +78,10 @@ fn press(
             reply(None)
         }
         Hit::Port { port, output } => press_port(state, event.alt, (port, output), at, graph),
-        Hit::Node(id) if event.clicks >= 2 => reply(Some(GraphEvent::Open(id))),
-        Hit::Node(id) => {
+        Hit::Node(id) | Hit::Field { node: id, .. } if event.clicks >= 2 => {
+            reply(Some(GraphEvent::Open(id)))
+        }
+        Hit::Node(id) | Hit::Field { node: id, .. } => {
             state.wire = None;
             choose(&mut state.selection, id, event.shift);
             if !event.shift {
@@ -96,6 +103,7 @@ fn press(
             state.set_chosen_wire(Some(wire));
             reply(Some(GraphEvent::ChooseWire(wire)))
         }
+        Hit::Crumb(_) => reply(None),
         Hit::Nothing => {
             state.wire = None;
             if !event.shift {
@@ -114,7 +122,7 @@ fn press(
 
 /// `id` choisi seul, ou ajouté et retiré du choix avec Maj ; déjà choisi sans Maj, le
 /// choix reste (on tire tout ce qui est choisi).
-fn choose(list: &mut Vec<u64>, id: u64, shift: bool) {
+pub(super) fn choose(list: &mut Vec<u64>, id: u64, shift: bool) {
     match (shift, list.iter().position(|&x| x == id)) {
         (true, Some(index)) => drop(list.remove(index)),
         (true, None) => list.push(id),
@@ -135,7 +143,7 @@ fn start_items(state: &mut GraphEditorState, at: PointF, graph: &Graph) {
         let inside = graph
             .nodes
             .iter()
-            .filter(|n| within(n.rect(), comment.rect));
+            .filter(|n| within(state.extent(n), comment.rect));
         for node in inside {
             if !nodes.contains(&node.id) {
                 nodes.push(node.id);
@@ -197,6 +205,9 @@ fn press_port(
 
 fn moved(state: &mut GraphEditorState, at: PointF) -> GraphReply {
     let view = state.view;
+    if let Some(reply) = super::extra_gestures::moved(state, at) {
+        return reply;
+    }
     match &mut state.drag {
         Some(Drag::Pan { last }) => {
             let by = (at.x - last.x, at.y - last.y);
@@ -232,6 +243,8 @@ fn moved(state: &mut GraphEditorState, at: PointF) -> GraphReply {
                 change: FieldChange::Preview,
             }))
         }
+        // Pris plus haut par `extra_gestures::moved`.
+        Some(Drag::Cut { .. } | Drag::Field { .. }) => reply(None),
         None => GraphReply::default(),
     }
 }
@@ -243,18 +256,32 @@ fn released(state: &mut GraphEditorState, at: PointF, graph: &Graph) -> GraphRep
             nodes,
             comments,
             ..
-        }) if by != (0., 0.) => reply(Some(GraphEvent::Move {
-            nodes,
-            comments,
-            by,
-            change: FieldChange::Commit,
-        })),
+        }) if by != (0., 0.) => {
+            if state.extended {
+                super::extra_gestures::dropped(state, &nodes, at, graph);
+            }
+            reply(Some(GraphEvent::Move {
+                nodes,
+                comments,
+                by,
+                change: FieldChange::Commit,
+            }))
+        }
+        Some(drag @ (Drag::Cut { .. } | Drag::Field { .. })) => {
+            super::extra_gestures::released(state, drag, graph);
+            reply(None)
+        }
         Some(Drag::Wire {
             anchor,
             output,
             old,
             ..
-        }) => reply(drop_wire(state, (anchor, output), old, at, graph)),
+        }) => {
+            if state.extended && old.is_none() {
+                super::extra_gestures::wire_in_void(state, (anchor, output), at, graph);
+            }
+            reply(drop_wire(state, (anchor, output), old, at, graph))
+        }
         Some(Drag::Boxed { from, to, add }) => {
             choose_in(state, (from, to), add, graph);
             reply(None)
@@ -328,7 +355,7 @@ fn choose_in(state: &mut GraphEditorState, (from, to): (PointF, PointF), add: bo
         bottom: a.y.max(b.y),
     };
     for node in &graph.nodes {
-        let r = node.rect();
+        let r = state.extent(node);
         let touches = r.left <= area.right
             && r.right >= area.left
             && r.top <= area.bottom

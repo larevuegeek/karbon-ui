@@ -40,8 +40,8 @@ the binary contains no HTML parser, no CSS engine and no browser.
   area, macOS menu bar, Linux StatusNotifierItem), system colour scheme and reduced motion.
 - **Translations and locale-aware formatting.** `karbon_ui::intl` reads the
   application's JSON translations (`t`, `t_with`, `t_count`) and formats numbers, file
-  sizes, durations, relative times and local dates in English, French, German, Spanish
-  and Italian, like the web's `Intl`.
+  sizes, durations, relative times and local dates in English, French, German, Spanish,
+  Italian and Simplified Chinese, like the web's `Intl`.
 - **Any thread to the UI.** A `task::Inbox` lets an async runtime or any thread post
   closures and messages to the application; the window wakes up and applies them on
   the UI thread, without polling. `navigation::History` keeps the back and forward

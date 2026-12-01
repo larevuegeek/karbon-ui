@@ -3,6 +3,7 @@
 use super::{
     model::{Graph, GraphWire, HEADER, PortRef},
     plane::{GraphView, Minimap, wire_points},
+    state::GraphEditorState,
 };
 use crate::ui::scene::PointF;
 
@@ -14,17 +15,31 @@ const WIRE_REACH: f32 = 5.;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Hit {
     Minimap,
-    Port { port: PortRef, output: bool },
+    Port {
+        port: PortRef,
+        output: bool,
+    },
     Node(u64),
     Wire(GraphWire),
     Comment(u64),
+    /// Un champ d'un nœud (`faces.rs`).
+    Field {
+        node: u64,
+        field: usize,
+    },
+    /// Une part du chemin des groupes ouverts.
+    Crumb(usize),
     Nothing,
 }
 
-/// Ce qui est sous le point `at` (à l'écran) d'une toile de `size` pixels.
-pub(super) fn hit(graph: &Graph, view: &GraphView, size: (f32, f32), at: PointF) -> Hit {
+/// Ce qui est sous le point `at` (à l'écran) de la toile de `state`.
+pub(super) fn hit(state: &GraphEditorState, graph: &Graph, at: PointF) -> Hit {
+    let (view, size) = (&state.view, state.size);
     if Minimap::of(graph, view, size).is_some_and(|m| m.contains(at)) {
         return Hit::Minimap;
+    }
+    if let Some(crumb) = super::crumbs::crumb_at(&state.path, at) {
+        return Hit::Crumb(crumb);
     }
     if let Some((port, output)) = port_at(graph, view, at) {
         return Hit::Port { port, output };
@@ -33,7 +48,13 @@ pub(super) fn hit(graph: &Graph, view: &GraphView, size: (f32, f32), at: PointF)
     let inside = |r: crate::ui::scene::RectF| {
         world.x >= r.left && world.x <= r.right && world.y >= r.top && world.y <= r.bottom
     };
-    if let Some(node) = graph.nodes.iter().rev().find(|n| inside(n.rect())) {
+    if let Some(node) = graph.nodes.iter().rev().find(|n| inside(state.extent(n))) {
+        if let Some(field) = state.field_at(node, world) {
+            return Hit::Field {
+                node: node.id,
+                field,
+            };
+        }
         return Hit::Node(node.id);
     }
     if let Some(wire) = wire_at(graph, view, at) {
@@ -70,7 +91,7 @@ pub(super) fn port_at(graph: &Graph, view: &GraphView, at: PointF) -> Option<(Po
 }
 
 /// Le fil qui passe à portée de `at`, le dernier dessiné d'abord.
-fn wire_at(graph: &Graph, view: &GraphView, at: PointF) -> Option<GraphWire> {
+pub(super) fn wire_at(graph: &Graph, view: &GraphView, at: PointF) -> Option<GraphWire> {
     graph.wires.iter().rev().copied().find(|wire| {
         let Some((a, b)) = graph.wire_ends(wire) else {
             return false;

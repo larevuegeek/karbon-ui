@@ -16,6 +16,7 @@ fn numbers_follow_each_language() {
         // L'espagnol ne groupe qu'à partir de cinq chiffres.
         (Locale::Spanish, "9440", "1.234.567", "-12.000", "44,1"),
         (Locale::Italian, "9.440", "1.234.567", "-12.000", "44,1"),
+        (Locale::Chinese, "9,440", "1,234,567", "-12,000", "44.1"),
     ];
     for (locale, small, big, negative, decimal) in cases {
         assert_eq!(locale.number(9440), small, "{locale:?}");
@@ -53,6 +54,10 @@ fn clocks_and_durations() {
         "3 Std. 05 Min."
     );
     assert_eq!(Locale::Italian.duration(2. * 86_400.), "2 g 0 h");
+    assert_eq!(Locale::Chinese.duration(208. * 86_400. + 10. * 3600.), "208 天 10 小时");
+    assert_eq!(Locale::Chinese.duration(3. * 3600. + 5. * 60.), "3 小时 05 分钟");
+    assert_eq!(Locale::Chinese.duration(45. * 60.), "45 分钟");
+    assert_eq!(Locale::Chinese.relative_time(400 * 86_400), "1 年前");
 }
 
 #[test]
@@ -99,6 +104,7 @@ fn relative_times_in_each_language() {
             "ieri",
             "3 mesi fa",
         ),
+        (Locale::Chinese, "刚刚", "8 分钟前", "1 小时前", "昨天", "3 个月前"),
     ];
     for (locale, now, mins, hour, yesterday, months) in cases {
         assert_eq!(locale.relative_time(20), now);
@@ -119,6 +125,9 @@ fn short_relative_times() {
     assert_eq!(Locale::English.relative_time_short(2 * 3600), "2 h ago");
     assert_eq!(Locale::German.relative_time_short(3 * 60), "vor 3 Min.");
     assert_eq!(Locale::Italian.relative_time_short(4 * 86_400), "4 g fa");
+    assert_eq!(Locale::Chinese.relative_time_short(30), "刚刚");
+    assert_eq!(Locale::Chinese.relative_time_short(3 * 60), "3 分钟前");
+    assert_eq!(Locale::Chinese.relative_time_short(4 * 86_400), "4 天前");
 }
 
 #[test]
@@ -136,6 +145,7 @@ fn dates_in_each_language() {
         (Locale::German, "07.11.2026, 16:05"),
         (Locale::Spanish, "7 nov 2026, 16:05"),
         (Locale::Italian, "7 nov 2026, 16:05"),
+        (Locale::Chinese, "2026年11月7日 16:05"),
     ];
     for (locale, expected) in cases {
         assert_eq!(locale.format_date_time(date), expected);

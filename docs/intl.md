@@ -1,7 +1,7 @@
 # Traductions, nombres, tailles, durées et dates selon la langue (`karbon_ui::intl`)
 
-L'équivalent de l'API `Intl` du navigateur et d'un `$t` d'i18next pour les cinq langues
-intégrées (anglais, français, allemand, espagnol, italien) : traductions de
+L'équivalent de l'API `Intl` du navigateur et d'un `$t` d'i18next pour les six langues
+intégrées (anglais, français, allemand, espagnol, italien, chinois simplifié) : traductions de
 l'application, séparateurs des nombres, tailles de fichier, durées, temps écoulé, dates
 à l'heure locale et pluriel. Sans crate tierce : l'heure locale vient du système
 (`SystemTimeToTzSpecificLocalTime` sous Windows, `localtime_r` sous macOS et Linux, UTC
@@ -81,11 +81,12 @@ intl::t_count(9440, "home.track_one", "home.tracks_n"); // "9 440 titres"
 
 ## Limites
 
-- Cinq langues ; une autre donne l'anglais. Les formats suivent les styles « medium »
+- Six langues ; une autre donne l'anglais. Le chinois (`zh`) est le chinois simplifié
+  (`2026年11月7日 16:05`, `3 分钟前`, `3 小时 05 分钟`). Les formats suivent les styles « medium »
   (date) et « short » (heure) de CLDR, en anglais ceux des États-Unis (AM/PM).
 - Le temps relatif est toujours au passé (« il y a … ») et arrondi comme
   `Intl.RelativeTimeFormat` : minutes sous l'heure, heures sous le jour, jours sous
   30 jours, mois sous l'année, puis années.
-- Deux formes de pluriel (`one`, `other`), suffisantes pour les cinq langues ; pas de
+- Deux formes de pluriel (`one`, `other`), suffisantes pour les six langues ; pas de
   devises ni de pourcentages : `decimal` et les traductions de l'application les
   composent.

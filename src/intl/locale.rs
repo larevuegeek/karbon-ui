@@ -22,16 +22,19 @@ pub enum Locale {
     Spanish,
     /// Italian (`9.440`, `7 nov 2026, 04:20`).
     Italian,
+    /// Simplified Chinese (`9,440`, `2026年11月7日 04:20`).
+    Chinese,
 }
 
 impl Locale {
     /// Every supported locale.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::English,
         Self::French,
         Self::German,
         Self::Spanish,
         Self::Italian,
+        Self::Chinese,
     ];
     /// Locale of a language tag: `"fr"`, `"fr-CA"`, `"de_DE.UTF-8"`… The language part
     /// decides; an unsupported language gives [`Locale::English`].
@@ -54,6 +57,7 @@ impl Locale {
             "de" => Self::German,
             "es" => Self::Spanish,
             "it" => Self::Italian,
+            "zh" => Self::Chinese,
             _ => Self::English,
         }
     }
@@ -65,6 +69,7 @@ impl Locale {
             Self::German => "de",
             Self::Spanish => "es",
             Self::Italian => "it",
+            Self::Chinese => "zh",
         }
     }
     pub(super) fn data(self) -> &'static Data {
@@ -74,6 +79,7 @@ impl Locale {
             Self::German => &GERMAN,
             Self::Spanish => &SPANISH,
             Self::Italian => &ITALIAN,
+            Self::Chinese => &CHINESE,
         }
     }
     fn index(self) -> u8 {
@@ -242,6 +248,29 @@ const ITALIAN: Data = Data {
     short_units: ["min", "h", "g"],
     months: [
         "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic",
+    ],
+    byte_units: ["B", "KB", "MB", "GB", "TB"],
+    zero_is_singular: false,
+};
+const CHINESE: Data = Data {
+    group: ",",
+    decimal: '.',
+    min_grouping: 4,
+    duration_units: ["天", "小时", "分钟"],
+    ago: "{}前",
+    now: "刚刚",
+    yesterday: "昨天",
+    units: [
+        ("分钟", "分钟"),
+        ("小时", "小时"),
+        ("天", "天"),
+        ("个月", "个月"),
+        ("年", "年"),
+    ],
+    just_now: "刚刚",
+    short_units: ["分钟", "小时", "天"],
+    months: [
+        "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月",
     ],
     byte_units: ["B", "KB", "MB", "GB", "TB"],
     zero_is_singular: false,

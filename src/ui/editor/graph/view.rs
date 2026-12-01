@@ -14,9 +14,9 @@ use crate::ui::{
     theme::Color,
 };
 use std::{cell::Cell, rc::Rc};
-
+mod faces_paint;
 mod paint_key;
-
+mod wire_marks_paint;
 /// Pas de la grille, en unités du plan ; rayon d'un port, en pixels.
 const GRID: f32 = 20.;
 const PORT: f32 = 4.5;
@@ -165,11 +165,13 @@ impl Widget for Painter {
         self.paint_grid(&canvas, scene);
         self.paint_comments(&canvas, scene);
         self.paint_wires(&canvas, scene);
+        self.paint_wire_marks(&canvas, scene);
         for node in &self.graph.nodes {
             self.paint_node(&canvas, node, scene);
         }
         self.paint_gesture(&canvas, scene);
         self.paint_minimap(&canvas, scene);
+        self.paint_crumbs(&canvas, scene);
         scene.commands.push(DrawCommand::PopClip);
     }
 }
@@ -337,12 +339,13 @@ impl Painter {
 
     fn paint_node(&self, c: &Canvas, node: &GraphNode, scene: &mut Scene) {
         let p = self.palette;
-        let r = c.rect(node.rect());
+        let r = c.rect(self.state.extent(node));
         if !c.shows(r) {
             return;
         }
         let z = c.view.zoom;
         let radius = 6. * z;
+        self.paint_stack(node, r, scene);
         scene.fill(r, radius, p.field);
         let head = RectF {
             bottom: r.top + HEADER * z,
@@ -400,6 +403,7 @@ impl Painter {
                 }
             }
         }
+        self.paint_face(c, node, scene);
     }
 
     /// Le fil tiré et le rectangle de choix.
@@ -434,6 +438,7 @@ impl Painter {
                 };
                 scene.fill(rect, 0., faded(self.palette.accent, 40));
             }
+            Some(Drag::Cut { from, to }) => self.paint_cut(c, (*from, *to), scene),
             _ => {}
         }
     }

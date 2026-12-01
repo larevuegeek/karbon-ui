@@ -414,6 +414,26 @@ GraphEditor::new(1, &self.graph, &self.state, Msg::Graph).palette(PALETTE).eleme
   mini-carte, ordre de peinture (témoin : fils peints après les nœuds, l'essai échoue).
   500 nœuds et 1 000 fils tout montrés : 4,9 ms par image en mise au point (construction
   de la vue et peinture de la scène, processeur).
+- **Ajouts du 2026-11-28** (pour le moteur de graphes de karbon-engine, version inchangée) :
+  `GraphEditorState::set_faces(Vec<NodeFace>)` : sous les ports d'un nœud, l'image de son
+  résultat (`NodeFace::picture`, de la largeur du nœud) et des champs (`NodeField` : nom,
+  valeur écrite, nombre, pas), et `group` le dessine en pile ; `set_path` écrit le chemin
+  des groupes ouverts en haut à gauche ; `set_extended_gestures(true)` ajoute des gestes,
+  rendus par `take_gesture()` après `update` (`GraphGesture`, `#[non_exhaustive]`) : Ctrl et
+  glisser dans le vide coupe les fils croisés (`Cut`), un nœud glissé seul et lâché sur un
+  fil (`Insert`, après le `Move`), un champ glissé de côté (`Field` : des `Preview`, un
+  `Commit`, Échap `Cancel`) ou double-cliqué (`TypeField`), un clic sur le chemin
+  (`Leave`). Sans visage, sans chemin et sans gestes de plus, la toile est celle d'avant
+  (essais témoins de `faces_tests.rs`). 200 nœuds avec image et cinq champs, 300 fils :
+  0,86 ms par image tout montré, 0,45 ms de près (`--release`).
+- **Ajouts du 2026-11-28, suite** (débogage en direct des graphes de karbon-engine) :
+  `GraphEditorState::set_wire_marks(Vec<WireMark>)` : sur un fil, un texte au milieu dans
+  une pastille (`label`), sa couleur repassée plus large (`color`), des points qui courent
+  de la sortie vers l'entrée à la phase donnée (`flow`, de 0 à 1, avancée par
+  l'application d'une image à l'autre) ; `GraphGesture::DropWire { port, output, at }`
+  (gestes de plus seulement) : un fil neuf lâché loin de tout nœud, pour poser un nœud
+  déjà branché. Sans marque et sans gestes de plus, la toile est celle d'avant (essais
+  témoins de `wire_marks_tests.rs`).
 
 ## Noms et valeurs lus par le Narrateur (ajout, version inchangée)
 

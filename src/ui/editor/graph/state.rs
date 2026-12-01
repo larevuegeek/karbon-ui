@@ -121,6 +121,22 @@ pub(super) enum Drag {
     },
     /// La mini-carte tenue, telle qu'elle était à l'appui.
     Minimap(super::plane::Minimap),
+    /// Un trait de coupe (gestes de plus), de `from` à `to` (écran).
+    Cut {
+        from: PointF,
+        to: PointF,
+    },
+    /// Un champ glissé (gestes de plus) : sa valeur au départ et maintenant, le pointeur
+    /// au départ.
+    Field {
+        node: u64,
+        field: usize,
+        start: f64,
+        value: f64,
+        step: f64,
+        x: f32,
+        moved: bool,
+    },
 }
 
 /// State of a [`GraphEditor`](super::GraphEditor), kept by the application: the view,
@@ -134,6 +150,16 @@ pub struct GraphEditorState {
     pub(super) wire: Option<GraphWire>,
     pub(super) drag: Option<Drag>,
     pub(super) size: (f32, f32),
+    /// Ce que montrent les nœuds sous leurs ports (`faces.rs`).
+    pub(super) faces: Vec<super::faces::NodeFace>,
+    /// Le chemin des groupes ouverts, écrit en haut de la toile.
+    pub(super) path: Vec<String>,
+    /// Les gestes de plus (`faces.rs`) demandés par l'application.
+    pub(super) extended: bool,
+    /// Le geste de plus fait par la dernière mise à jour.
+    pub(super) gesture: Option<super::faces::GraphGesture>,
+    /// Ce que montrent les fils (`wire_marks.rs`).
+    pub(super) wire_marks: Vec<super::wire_marks::WireMark>,
 }
 
 impl GraphEditorState {
@@ -182,7 +208,12 @@ impl GraphEditorState {
     /// (the last painted size when `None`).
     pub fn frame_all(&mut self, graph: &Graph, size: Option<(f32, f32)>) {
         let size = size.unwrap_or(self.size);
-        if let Some(bounds) = graph.bounds() {
+        let faces = (graph.nodes.iter()).map(|n| self.extent(n)).reduce(union);
+        let bounds = match (graph.bounds(), faces) {
+            (Some(all), Some(nodes)) => Some(union(all, nodes)),
+            (all, _) => all,
+        };
+        if let Some(bounds) = bounds {
             self.view.frame(bounds, size, 32.);
         }
     }
@@ -190,6 +221,7 @@ impl GraphEditorState {
     /// Apply a gesture of the editor showing `graph`.
     pub fn update(&mut self, message: GraphMsg, graph: &Graph) -> GraphReply {
         self.size = message.size;
+        self.gesture = None;
         super::gestures::pointer(self, message.event, graph)
     }
 
@@ -199,6 +231,7 @@ impl GraphEditorState {
     /// the nodes chosen in a comment, F frames them (or everything), Escape cancels a
     /// gesture. Returns `GraphReply::default()` for a key it does not use.
     pub fn key(&mut self, press: KeyPress, graph: &Graph) -> GraphReply {
+        self.gesture = None;
         if !press.pressed {
             return GraphReply::default();
         }
@@ -236,7 +269,7 @@ impl GraphEditorState {
                 }),
             },
             (KeyCode::D, true) if !chosen.is_empty() => GraphEvent::Duplicate(chosen),
-            (KeyCode::C, false) if !chosen.is_empty() => comment_around(graph, chosen),
+            (KeyCode::C, false) if !chosen.is_empty() => comment_around(self, graph, chosen),
             (KeyCode::F | KeyCode::Home, false) => {
                 self.frame_chosen(graph);
                 return reply(None);
@@ -252,7 +285,7 @@ impl GraphEditorState {
             .nodes
             .iter()
             .filter(|n| self.selection.contains(&n.id))
-            .map(|n| n.rect())
+            .map(|n| self.extent(n))
             .reduce(union);
         match chosen {
             Some(rect) => self.view.frame(rect, self.size, 32.),
@@ -271,6 +304,17 @@ impl GraphEditorState {
                 by: (0., 0.),
                 change: FieldChange::Cancel,
             })),
+            Some(Drag::Field {
+                node, field, start, ..
+            }) => {
+                self.gesture = Some(super::faces::GraphGesture::Field {
+                    node,
+                    field,
+                    value: start,
+                    change: FieldChange::Cancel,
+                });
+                reply(None)
+            }
             Some(_) => reply(None),
             None => GraphReply::default(),
         }
@@ -278,12 +322,12 @@ impl GraphEditorState {
 }
 
 /// Un commentaire qui encadre les nœuds `nodes`, avec une marge et la place de son titre.
-fn comment_around(graph: &Graph, nodes: Vec<u64>) -> GraphEvent {
+fn comment_around(state: &GraphEditorState, graph: &Graph, nodes: Vec<u64>) -> GraphEvent {
     let rect = graph
         .nodes
         .iter()
         .filter(|n| nodes.contains(&n.id))
-        .map(|n| n.rect())
+        .map(|n| state.extent(n))
         .reduce(union)
         .unwrap_or(RectF::new(0., 0., 0., 0.));
     let rect = RectF {
