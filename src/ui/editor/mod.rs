@@ -55,7 +55,7 @@ pub use graph::{
     Graph, GraphComment, GraphEditor, GraphEditorState, GraphEvent, GraphMsg, GraphNode, GraphPort,
     GraphReply, GraphView, GraphWire, NODE_WIDTH, PortRef,
 };
-pub use graph::{GraphGesture, NodeFace, NodeField, WireMark};
+pub use graph::{GraphGesture, NodeFace, NodeField, WireHint, WireMark};
 pub use label::{label, tip};
 pub use menu_bar::{
     Check, Menu, MenuBar, MenuBarMsg, MenuBarState, MenuEntry, MenuReply, context_menu,

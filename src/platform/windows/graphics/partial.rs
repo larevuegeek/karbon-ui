@@ -108,6 +108,28 @@ fn masks(zones: &[Pixels], places: &[Option<Pixels>]) -> Vec<(Pixels, Vec<bool>)
         .collect()
 }
 
+/// Les gabarits de surface partagée (`ui::shared_surface`) n'ont pas de place : ils ne
+/// comptent pas dans les zones changées. Vrai s'il y en a dans la scène.
+#[cfg(feature = "shared-surface")]
+fn forget_surface_templates(scene: &Scene, places: &mut [Option<Pixels>]) -> bool {
+    let mut templates = false;
+    for (command, place) in scene.commands.iter().zip(places) {
+        if let DrawCommand::Image { image, .. } = command
+            && crate::ui::shared_surface::surface_of(image).is_some()
+        {
+            *place = None;
+            templates = true;
+        }
+    }
+    templates
+}
+
+/// Sans l'option `shared-surface`, aucune image n'est un gabarit de surface partagée.
+#[cfg(not(feature = "shared-surface"))]
+fn forget_surface_templates(_scene: &Scene, _places: &mut [Option<Pixels>]) -> bool {
+    false
+}
+
 impl Renderer {
     /// Comme [`render_to_swap_chain`](Self::render_to_swap_chain), en ne redessinant que
     /// ce qui a changé ; la [`present`](Self::present) qui suit déclare ces zones.
@@ -125,15 +147,7 @@ impl Renderer {
         let size = (width as usize, height as usize);
         let ink = &mut typography::Ink(&self.typography);
         let current = Damage::inventory(scene, scale, size, ink, Some(&mut places))?;
-        let mut templates = false;
-        for (command, place) in scene.commands.iter().zip(&mut places) {
-            if let DrawCommand::Image { image, .. } = command
-                && crate::ui::shared_surface::surface_of(image).is_some()
-            {
-                *place = None;
-                templates = true;
-            }
-        }
+        let templates = forget_surface_templates(scene, &mut places);
         let this = match self.partial.previous.as_ref().map(|p| current.change(p)) {
             Some(Change::None) => Some(Vec::new()),
             Some(Change::Region(zones)) => Some(zones),

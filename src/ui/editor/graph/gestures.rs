@@ -25,7 +25,9 @@ pub(super) fn pointer(
     };
     match event.phase {
         PointerPhase::Down => press(state, event, at, graph),
-        PointerPhase::Move => moved(state, at),
+        PointerPhase::Move => {
+            super::wire_hints::hovered(state, at, graph).unwrap_or_else(|| moved(state, at))
+        }
         PointerPhase::Up => released(state, at, graph),
         PointerPhase::Wheel => {
             state.view.zoom_at(at, (-event.wheel.1 * 0.15).exp());

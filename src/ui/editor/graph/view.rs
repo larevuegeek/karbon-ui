@@ -85,7 +85,7 @@ impl<M: 'static> GraphEditor<M> {
     pub fn element(self) -> Element {
         let id = ElementId::named("karbon-graph").item(self.key);
         let size = Rc::new(Cell::new(self.state.size));
-        let dragging = self.state.drag.is_some();
+        let (dragging, hinted) = (self.state.drag.is_some(), !self.state.wire_hints.is_empty());
         let painter = Painter {
             graph: self.graph,
             state: self.state,
@@ -102,7 +102,7 @@ impl<M: 'static> GraphEditor<M> {
                     size: size.get(),
                     event,
                 };
-                wanted(event, dragging).then(|| on_pointer(message))
+                super::wire_hints::takes(event, dragging, hinted).then(|| on_pointer(message))
             })
             .on_pointer_wheel(move |event: PointerEvent| {
                 let message = GraphMsg {
@@ -115,7 +115,7 @@ impl<M: 'static> GraphEditor<M> {
 }
 
 /// Ce que la toile prend : un appui de n'importe quel bouton, puis pendant un geste.
-fn wanted(event: PointerEvent, dragging: bool) -> bool {
+pub(super) fn wanted(event: PointerEvent, dragging: bool) -> bool {
     match event.phase {
         PointerPhase::Down => event.button.is_some(),
         PointerPhase::Move | PointerPhase::Up => {
@@ -171,7 +171,7 @@ impl Widget for Painter {
         }
         self.paint_gesture(&canvas, scene);
         self.paint_minimap(&canvas, scene);
-        self.paint_crumbs(&canvas, scene);
+        self.paint_on_top(&canvas, scene);
         scene.commands.push(DrawCommand::PopClip);
     }
 }

@@ -38,6 +38,24 @@ impl<A: Application> HeadlessApp<A> {
         }
         self.prepare()
     }
+    /// Change the simulated display scale (physical pixels per logical pixel), as when
+    /// the window is moved to a screen of another density, and rebuild the view. The
+    /// logical size is kept, like a window that Windows resizes on `WM_DPICHANGED`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) for a scale that is not
+    /// finite and positive (the previous scale is kept), and the errors of
+    /// [`prepare`](Self::prepare).
+    pub fn set_scale(&mut self, scale: f32) -> crate::Result<()> {
+        let previous = self.options;
+        self.options.scale = scale;
+        if let Err(error) = self.context() {
+            self.options = previous;
+            return Err(error);
+        }
+        self.prepare()
+    }
     /// Switch the theme passed to [`Application::view`] and rebuild the view.
     ///
     /// # Errors

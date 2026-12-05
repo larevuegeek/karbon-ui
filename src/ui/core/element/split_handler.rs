@@ -5,7 +5,7 @@ use crate::application::Handler;
 impl Element {
     /// On a [`split`](Element::split) element: receive the new share of the first pane
     /// (0 to 1) each time the user moves the divider, with the mouse or the keyboard,
-    /// to keep it (a saved layout, a [`DockTree`](crate::ui::dock::DockTree)). The
+    /// to keep it (a saved layout, a `DockTree` of the `editor` option). The
     /// runtime keeps the share across rebuilds either way; without this handler the
     /// divider behaves as before.
     ///

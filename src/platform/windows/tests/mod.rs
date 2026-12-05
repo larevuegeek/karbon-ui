@@ -6,6 +6,7 @@ mod images;
 mod input;
 mod offscreen;
 mod presentation;
+#[cfg(feature = "shared-surface")]
 mod shared_surface;
 mod support;
 mod system_keys;

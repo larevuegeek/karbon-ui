@@ -100,6 +100,19 @@ sudo apt install libcairo2-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libfontconf
 XCB (X11), Vulkan and the cursor and XInput libraries are loaded at run time with
 `dlopen`: a system without X11 or without a Vulkan driver still starts.
 
+### Optional features
+
+None is enabled by default, so that light applications only compile what they use:
+
+| Feature | Adds |
+| --- | --- |
+| `editor` | `ui::editor` (tree view, number fields, property grid, menu bar, colour picker, sequencer, curve and node graph editors, toolbar), `ui::dock` (docked panels) and `ui::commands::CommandPalette` |
+| `shared-surface` | `ui::shared_surface`: an image drawn by another renderer on the graphics card, shown under the interface (Windows) |
+
+```toml
+karbon-ui = { version = "…", features = ["editor", "shared-surface"] }
+```
+
 ### A minimal application
 
 ```rust
@@ -208,6 +221,7 @@ cargo run --example multi_window               # several windows
 cargo run --example background_task            # a background task and its wake-up
 cargo run --example system_dialogs             # native file dialogs
 cargo run --example tray_icon                  # window icon, tray icon and its menu
+cargo run --example editor_components --features editor   # editing tool components
 ```
 
 `kit_gallery`, `rustmusic_html`, `bootstrap_demo`, `simple_ui` and `system_dialogs` accept
@@ -223,6 +237,8 @@ cargo test --workspace --all-targets
 cargo test --doc --workspace
 cargo doc --no-deps --workspace
 ```
+
+`clippy` and `test` also run with `--all-features`, which adds the optional features.
 
 The engine's contract (about 370 unit tests, including the window-less `HeadlessApp`
 harness) runs on every target; each backend adds its own suite, the compiler has about 90

@@ -308,6 +308,7 @@ impl Canvas {
                 }
                 DrawCommand::Image { rect, image } => {
                     // Gabarit d'une surface partagée montrée sous l'interface : un trou.
+                    #[cfg(feature = "shared-surface")]
                     if self.punch_shared_surface(*rect, image) {
                         continue;
                     }

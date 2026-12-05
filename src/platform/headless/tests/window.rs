@@ -24,6 +24,32 @@ fn resizing_relays_out_the_view_with_the_new_context() {
 }
 
 #[test]
+fn a_new_display_scale_rebuilds_the_view_at_the_same_logical_size() {
+    use crate::{
+        application::{Application, ViewContext},
+        ui::{element::Element, widgets},
+    };
+    struct Density;
+    impl Application for Density {
+        type Message = ();
+        fn view(&self, context: &ViewContext) -> Element {
+            widgets::text(1, format!("{}x{}", context.width, context.scale))
+        }
+        fn update(&mut self, _: ()) -> bool {
+            false
+        }
+    }
+    let mut app = HeadlessApp::new(Density).unwrap();
+    assert!(app.contains_text("800x1"));
+    // Une fenêtre passée d'un écran à 100 % à un écran à 150 % : même largeur logique.
+    app.set_scale(1.5).unwrap();
+    assert!(app.contains_text("800x1.5"));
+    assert!(app.set_scale(0.).is_err());
+    assert!(app.set_scale(f32::NAN).is_err());
+    assert_eq!(app.options().scale, 1.5);
+}
+
+#[test]
 fn window_requests_are_collected_not_executed() {
     let mut app = HeadlessApp::new(Notes::default()).unwrap();
     app.click("close").unwrap();

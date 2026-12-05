@@ -1,5 +1,9 @@
 # Composants d'éditeur (0.3.23, ajouts 0.3.25)
 
+Option `editor` de la crate, désactivée par défaut (`features = ["editor"]`) : elle
+apporte ce module, les panneaux ancrés (`ui::dock`) et la palette de commandes
+(`ui::commands::CommandPalette`).
+
 Le module `karbon_ui::ui::editor` réunit des composants serrés pour les outils d'édition
 (éditeur de niveau, inspecteur) : un arbre virtualisé, des champs numériques qu'on fait
 glisser, une grille de propriétés et une barre de menus dans la fenêtre. Ils suivent le
@@ -15,9 +19,9 @@ pour les entrées et la fenêtre, KUI-015, KUI-016, KUI-026, KUI-002 (plus bas).
 Exemple qui les réunit, textes en français :
 
 ```powershell
-cargo run --release --example editor_components
-cargo run --release --example editor_components -- --bench 20    # défilement mesuré
-cargo run --release --example editor_components -- --export x.png --menu 2
+cargo run --release --example editor_components --features editor
+cargo run --release --example editor_components --features editor -- --bench 20    # défilement mesuré
+cargo run --release --example editor_components --features editor -- --export x.png --menu 2
 ```
 
 Tout est fait **par ajout** : modules neufs, fonctions et méthodes neuves ; un fichier
@@ -129,6 +133,10 @@ Msg::Menus(m) => { let r = self.menus.update(m); match r.command { Some(c) => se
   menu, flèches, Entrée et Échap comme dans tout menu (Échap ne ferme que le sous-menu).
 - Bulles riches (KUI-034) : `tip(titre, description, raccourci, &palette)` donne une bulle
   « Titre (Ctrl+S) » suivie de sa description, aux couleurs de la palette.
+- Menus fermés : la barre ne montre alors que leurs titres. `Menu::closed` rend le même
+  menu sans ses entrées (titre et lettre d'Alt gardés ; `Menu::title` lit le titre) :
+  une application aux centaines d'entrées donne ces titres tant que `open_menu()` est
+  `None`, et ne fait les entrées qu'à l'ouverture.
 
 Limites : le pointeur qui passe d'un titre à l'autre, menu ouvert, n'ouvre pas l'autre
 menu (un clic le fait) ; il ne passe pas non plus d'une entrée du menu à l'autre tant qu'un
@@ -434,6 +442,14 @@ GraphEditor::new(1, &self.graph, &self.state, Msg::Graph).palette(PALETTE).eleme
   (gestes de plus seulement) : un fil neuf lâché loin de tout nœud, pour poser un nœud
   déjà branché. Sans marque et sans gestes de plus, la toile est celle d'avant (essais
   témoins de `wire_marks_tests.rs`).
+- **Ajout du 2026-12-05** (la valeur d'un fil au survol, débogage en direct de
+  karbon-engine) : `GraphEditorState::set_wire_hints(Vec<WireHint>)` (`WireHint { wire,
+  text }`, un texte d'une ou plusieurs lignes par fil), `wire_hints`, `hovered_wire` ; tant
+  qu'un texte est donné, la toile prend aussi les mouvements du pointeur sans bouton et
+  écrit le texte du fil survolé dans une bulle près du pointeur, par-dessus les nœuds (un
+  nœud ou un port devant le fil le cache) ; `GraphReply::rebuild` n'est vrai que si le fil
+  survolé change ou que la bulle suit le pointeur. Sans texte, la toile ne prend pas ces
+  mouvements et se peint comme avant (essais témoins de `wire_hints_tests.rs`).
 
 ## Noms et valeurs lus par le Narrateur (ajout, version inchangée)
 

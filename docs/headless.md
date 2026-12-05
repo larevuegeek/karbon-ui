@@ -36,7 +36,7 @@ constructeurs (`"save"`) ou des nombres (`10`).
 | Clavier | `type_text("abc")` (un caractère à la fois), `press(Key::Enter)`, `press_with_shift(Key::Tab)`, `edit(EditCommand::Copy)` |
 | Focus et accessibilité | `focus(id)`, `accessibility_action(action)`, `focused()`, `accessibility()`, `accessible(id)` |
 | Messages et état | `send(message)`, `app()`, `update_app(\|app\| …)` |
-| Fenêtre | `resize(w, h)`, `set_theme(theme)`, `take_window_commands()` (jamais exécutées) |
+| Fenêtre | `resize(w, h)`, `set_scale(échelle)` (fenêtre passée sur un écran d'une autre densité, même taille logique), `set_theme(theme)`, `take_window_commands()` (jamais exécutées) |
 | Temps | `advance(Duration)` : horloge virtuelle, animations reproductibles |
 | Tâches | `run_tasks()` : exécute les tâches demandées et celles qu’elles enchaînent |
 | Relecture | `scene()`, `texts()`, `contains_text(…)`, `find(id)`, `bounds(id)`, `input_value(id)` |

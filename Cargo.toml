@@ -13,10 +13,32 @@ categories = ["gui"]
 # exemples et les ressources de tests restent, pour que `cargo test` du paquet passe).
 exclude = ["docs/", "tools/", ".github/", ".vscode/", "CLAUDE.md", "artifacts/"]
 
+# Options de compilation (docs/architecture.md, « Options ») : aucune par défaut, pour que
+# les programmes légers (RustMusic) ne compilent pas les blocs dont ils ne se servent pas.
+[features]
+default = []
+# Composants des outils d'édition : `ui::editor` (arbre, champs, grille de propriétés,
+# barre de menus, sélecteur de couleur, frise, courbes, graphe de nœuds…), `ui::dock`
+# (panneaux ancrés) et `ui::commands::CommandPalette` (palette de commandes), tous dessinés
+# avec `ui::editor::EditorPalette`.
+editor = []
+# Surface partagée sur la carte graphique (`ui::shared_surface`) : l'image d'un autre
+# renderer montrée sous l'interface (Direct3D 11 et DirectComposition, Windows seulement).
+shared-surface = []
+
+# docs.rs documente tout, avec l'option qui active chaque élément.
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
 [dependencies]
 # Version commune du dépôt ([workspace.dependencies]) ; la crate de macros est publiée
 # en premier.
 karbon-ui-macros.workspace = true
+
+[[example]]
+name = "editor_components"
+required-features = ["editor"]
 
 # Suite native du backend macOS : AppKit exige le thread principal, la crate fournit son
 # propre `main` (sans harnais de test).
@@ -33,7 +55,7 @@ resolver = "3"
 # les corrections restent dans la branche 0.3.x (0.3.1, 0.3.2…). Pour publier une version,
 # changer `version` ici et celle de `karbon-ui-macros` juste en dessous.
 [workspace.package]
-version = "0.3.36"
+version = "0.3.37"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
@@ -41,7 +63,7 @@ repository = "https://github.com/larevuegeek/karbon-ui"
 
 [workspace.dependencies]
 # `version` sert à crates.io, `path` au développement.
-karbon-ui-macros = { path = "crates/ui-macros", version = "0.3.36" }
+karbon-ui-macros = { path = "crates/ui-macros", version = "0.3.37" }
 
 # Liaisons officielles Microsoft (windows-rs), générées depuis les métadonnées du SDK.
 [target.'cfg(windows)'.dependencies]

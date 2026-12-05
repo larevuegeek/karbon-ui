@@ -1,0 +1,31 @@
+# Changements
+
+## 0.3.37
+
+**À savoir avant de mettre à jour** : l'éditeur et le partage d'image ne sont plus compilés
+par défaut. Un programme qui se sert de `ui::editor`, `ui::dock`, de la palette de
+commandes ou de `ui::shared_surface` doit activer l'option correspondante (ligne
+ci-dessous), sinon il ne compile plus. RustMusic n'utilise aucun de ces blocs.
+
+- **Options de compilation, aucune par défaut** : les programmes légers (RustMusic) ne
+  compilent plus l'éditeur ni le partage d'image.
+  - `editor` : `ui::editor` (arbre, champs, grille de propriétés, barre de menus,
+    sélecteur de couleur, frise, courbes, graphe de nœuds, barre d'outils), `ui::dock`
+    (panneaux ancrés) et la palette de commandes de `ui::commands` (`CommandPalette`,
+    `PaletteState`, `PaletteItem`, `PaletteMsg`, `PaletteReply`). Les raccourcis et le
+    registre (`Keymap`, `Shortcut`, `fuzzy_score`, `rank`) restent hors option.
+  - `shared-surface` : `ui::shared_surface` (`SharedSurface`, `SurfacePlacement`,
+    `AdapterLuid`) et sa couche Windows (Direct3D 11, DirectComposition).
+  - Avec les options, rien ne change : mêmes comportements, mêmes rendus.
+  - Pour garder l'ancien comportement :
+
+    ```toml
+    karbon-ui = { version = "0.3.37", features = ["editor", "shared-surface"] }
+    ```
+
+  - L'exemple `editor_components` demande l'option `editor`
+    (`cargo run --example editor_components --features editor`).
+- Option `editor` : texte du fil survolé dans le graphe de nœuds (`WireHint`),
+  `Menu::title` et `Menu::closed` (menu sans ses entrées).
+- `HeadlessApp::set_scale` : change l'échelle simulée de l'écran et reconstruit la vue
+  (hors option).

@@ -160,6 +160,9 @@ pub struct GraphEditorState {
     pub(super) gesture: Option<super::faces::GraphGesture>,
     /// Ce que montrent les fils (`wire_marks.rs`).
     pub(super) wire_marks: Vec<super::wire_marks::WireMark>,
+    /// Ce que disent les fils survolés (`wire_hints.rs`), et le fil sous le pointeur.
+    pub(super) wire_hints: Vec<super::wire_hints::WireHint>,
+    pub(super) hover: Option<(GraphWire, PointF)>,
 }
 
 impl GraphEditorState {

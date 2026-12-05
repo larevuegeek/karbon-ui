@@ -140,4 +140,20 @@ impl<M> Menu<M> {
     pub fn mnemonic(&self) -> Option<char> {
         self.mnemonic
     }
+
+    /// The title of the menu, without the `&` of its Alt letter.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The same menu without its entries: its title and its Alt letter. A
+    /// [`MenuBar`](super::MenuBar) whose menus are all closed shows their titles only, so
+    /// an application can keep these and build the entries when a menu opens.
+    pub fn closed(&self) -> Self {
+        Self {
+            title: Arc::clone(&self.title),
+            mnemonic: self.mnemonic,
+            entries: Vec::new(),
+        }
+    }
 }

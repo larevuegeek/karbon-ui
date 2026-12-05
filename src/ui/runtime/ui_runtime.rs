@@ -272,7 +272,7 @@ impl UiRuntime {
         }
     }
     /// Peintures de widgets évitées par leur clé de peinture depuis le début (KUI-056).
-    #[cfg(test)]
+    #[cfg(all(test, feature = "editor"))]
     pub(crate) fn kept_paints_reused(&self) -> u64 {
         self.invalidation.kept_paints.borrow().reused
     }

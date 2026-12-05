@@ -320,7 +320,7 @@ pub(crate) fn finish_profile() {
 }
 
 /// Essais : la prochaine préparation repeint la scène (même identique).
-#[cfg(test)]
+#[cfg(all(test, feature = "shared-surface"))]
 pub(crate) fn invalidate_for_test() {
     DRAWING.with(|slot| {
         if let Some(state) = slot.borrow_mut().as_mut() {

@@ -46,10 +46,17 @@ l'OS dans `src/ui`, backends dans `src/platform`.
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-targets
+cargo test --workspace --all-targets --all-features
 cargo test --doc --workspace
-cargo doc --no-deps --workspace
+cargo test --doc --workspace --all-features
+cargo doc --no-deps --workspace --all-features
 ```
+
+Options de compilation (aucune par défaut, depuis la 0.3.37) : `editor` (`ui::editor`,
+`ui::dock`, palette de commandes) et `shared-surface` (`ui::shared_surface`). Les
+vérifications passent sans options et avec toutes.
 
 Depuis Windows, les autres cibles se vérifient par `cargo clippy --workspace --exclude
 karbon-updater --target …` ; `karbon-updater` (dont `ring` compile du C pour la cible) par

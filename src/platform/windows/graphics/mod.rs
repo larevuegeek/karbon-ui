@@ -22,6 +22,7 @@ mod radials;
 mod readback;
 mod renderer;
 mod shapes;
+#[cfg(feature = "shared-surface")]
 mod surface_hole;
 mod svg;
 mod swapchain;

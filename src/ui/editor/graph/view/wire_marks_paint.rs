@@ -1,5 +1,6 @@
 //! La peinture des marques des fils (`wire_marks.rs`) : le fil repassé de sa couleur, des
-//! points qui y courent, la valeur écrite au milieu dans une pastille.
+//! points qui y courent, la valeur écrite au milieu dans une pastille ; et, par-dessus
+//! tout, la bulle du fil survolé (`wire_hints.rs`).
 use super::{Canvas, Painter, faded};
 use crate::ui::{
     editor::{canvas::stroke, graph::plane::wire_points},
@@ -11,6 +12,35 @@ const DOT_GAP: f32 = 22.;
 const DOT: f32 = 2.6;
 
 impl Painter {
+    /// Ce qui se peint par-dessus les nœuds : le chemin des groupes, puis la bulle du fil
+    /// survolé (rien sans fil survolé).
+    pub(super) fn paint_on_top(&self, c: &Canvas, scene: &mut Scene) {
+        self.paint_crumbs(c, scene);
+        let Some((text, at)) = self.state.hovered_hint() else {
+            return;
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        let longest = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+        let (width, height) = (7.5 * longest as f32 + 16., 18. * lines.len() as f32 + 8.);
+        let x = (at.x + 14.).min(c.size.0 - width - 4.).max(4.);
+        let y = match at.y + 18. + height > c.size.1 {
+            true => (at.y - 10. - height).max(4.),
+            false => at.y + 18.,
+        };
+        let bubble = RectF::new(c.origin.x + x, c.origin.y + y, width, height);
+        scene.fill(bubble, 6., faded(self.palette.field, 245));
+        let font = self.palette.font_size - 1.;
+        for (k, line) in lines.iter().enumerate() {
+            let row = RectF::new(
+                bubble.left + 8.,
+                bubble.top + 4. + 18. * k as f32,
+                width - 16.,
+                18.,
+            );
+            scene.text_single_line(row, *line, font, false, self.palette.text);
+        }
+    }
+
     pub(super) fn paint_wire_marks(&self, c: &Canvas, scene: &mut Scene) {
         let z = c.view.zoom;
         for mark in self.state.wire_marks() {

@@ -26,6 +26,7 @@ mod imaging;
 mod offscreen;
 mod present;
 pub(crate) mod secrets;
+#[cfg(feature = "shared-surface")]
 pub(crate) mod shared_surface;
 #[cfg(test)]
 mod tests;

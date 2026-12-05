@@ -4,6 +4,10 @@ Une fenêtre peut montrer, à la place d'un élément, l'image qu'un autre moteu
 dessine sur la carte graphique : la vue 3D d'un éditeur. L'image ne passe pas par la
 mémoire de l'ordinateur, et l'interface n'est pas repeinte à chaque image du moteur.
 
+Option `shared-surface` de la crate, désactivée par défaut
+(`features = ["shared-surface"]`) : sans elle, le module `ui::shared_surface` n'existe
+pas et la peinture des fenêtres ne fait rien pour lui.
+
 Windows seulement (Direct3D 11 et DirectComposition). Ailleurs,
 `SharedSurface::new` répond `Error::Unsupported` : l'application garde le mode copie
 (`LiveImage`, voir [performance.md](performance.md), « Mode copie allégé »).

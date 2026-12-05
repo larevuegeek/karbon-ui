@@ -34,6 +34,10 @@ src/
 │   ├── runtime/            UiRuntime : événements, focus, accessibilité, glisser-déposer, painting/ (dont cull.rs : sous-arbres hors de leur découpe), text_cache/
 │   ├── rendering/          Scene (scene/), pinceaux, filtres, ombres, SVG, transformations
 │   ├── kit/                Composants stylés prêts à l'emploi, thème et feuille du kit (voir kit.md)
+│   ├── commands/           Raccourcis, registre des commandes ; palette (option `editor`)
+│   ├── editor/             Composants des outils d'édition (option `editor`, voir editor.md)
+│   ├── dock/               Panneaux ancrés (option `editor`)
+│   ├── shared_surface/     Surface partagée sur la carte graphique (option `shared-surface`)
 │   ├── bootstrap.rs        Actions des composants Bootstrap (code généré par ui-macros)
 │   └── tests/              Tests de contrat du moteur, par thème (voir tests.md)
 └── platform/
@@ -75,6 +79,26 @@ Le [plan de src/ui](../src/ui/README.md) détaille les composants et le moteur ;
 l’[organisation des tests](tests.md) décrit le contrat testé. Les anciens chemins
 d’import (`ui::element`, `ui::widgets`, `ui::scene`…) restent réexportés dans
 `ui/mod.rs`, sans dupliquer leur code : le code généré par `ui-macros` les utilise.
+
+## Options
+
+Aucune option n'est active par défaut : un programme léger (RustMusic) ne compile pas
+les blocs dont il ne se sert pas. Rien d'autre ne dépend d'eux ; un programme qui les
+active obtient exactement la bibliothèque d'avant (mêmes comportements, mêmes rendus).
+
+| Option | Contenu |
+| --- | --- |
+| `editor` | `ui::editor` (arbre, champs, grille de propriétés, barre de menus, sélecteur de couleur, frise, courbes, graphe de nœuds, barre d'outils), `ui::dock` (panneaux ancrés) et `ui::commands::CommandPalette` avec son état ; tous dessinés avec `EditorPalette`. Raccourcis et registre (`Keymap`, `Shortcut`) restent hors option. |
+| `shared-surface` | `ui::shared_surface` et, sous Windows, `platform/windows/shared_surface/`, la couche DirectComposition (`present/surface_visual.rs`) et le trou dans l'interface (`graphics/surface_hole.rs`). Sans l'option, `present/surface_visual_off.rs` répond aux mêmes appels de la peinture sans rien faire. |
+
+```toml
+karbon-ui = { version = "…", features = ["editor", "shared-surface"] }
+```
+
+Essais, exemples et bancs qui s'en servent : `cfg(feature = …)` pour les essais
+internes, `required-features` pour les exemples (`editor_components`). Vérifier les deux
+cas : `cargo clippy --workspace --all-targets -- -D warnings`, puis la même commande
+avec `--all-features` (et de même pour `cargo test`).
 
 ## Organiser une application qui utilise le socle
 

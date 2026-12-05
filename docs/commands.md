@@ -3,6 +3,10 @@
 KUI-044 (registre et raccourcis configurables) et KUI-042 (palette de commandes) du
 cahier de l'éditeur de karbon-engine. Module neuf, rien d'existant ne change.
 
+Raccourcis, registre et recherche sont toujours compilés ; la palette
+(`CommandPalette`, `PaletteState`, `PaletteItem`, `PaletteMsg`, `PaletteReply`),
+dessinée avec `ui::editor::EditorPalette`, demande l'option `editor`.
+
 ## Raccourcis : `Shortcut`
 
 - Une touche, par ce qui est écrit dessus (`ShortcutKey::Key(KeyCode)`) ou par sa place

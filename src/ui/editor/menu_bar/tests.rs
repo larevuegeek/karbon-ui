@@ -299,3 +299,60 @@ fn a_context_menu_entry_shows_its_tip_even_greyed() {
     let tip = w.runtime().tooltip().expect("tooltip shown");
     assert_eq!(&*tip.text, "Copie l'objet à côté de lui.");
 }
+
+/// L'application qui ne donne à la barre que les titres de ses menus tant qu'aucun n'est
+/// ouvert (`Menu::closed`), et leurs entrées dès qu'un s'ouvre.
+#[derive(Default)]
+struct Titles(Editor);
+
+impl Application for Titles {
+    type Message = Msg;
+    fn view(&self, _: &ViewContext) -> Element {
+        let menus = match self.0.menus.open_menu() {
+            Some(_) => self.0.menus(),
+            None => self.0.menus().iter().map(Menu::closed).collect(),
+        };
+        let (bar, overlays) = MenuBar::new(BAR, &self.0.menus, Msg::Menus, menus).build();
+        layers("root", column("page", [bar]), overlays)
+    }
+    fn update(&mut self, message: Msg) -> bool {
+        self.0.update(message)
+    }
+    fn key(&mut self, press: KeyPress) -> bool {
+        self.0.key(press)
+    }
+}
+
+/// Un menu fermé garde son titre et sa lettre d'Alt, sans ses entrées : la barre faite
+/// de ces titres seuls montre les mêmes titres, au même endroit, et le menu ouvert au clic
+/// ou par F10 montre ses entrées. Témoin : le menu complet a des entrées.
+#[test]
+fn closed_menus_keep_their_titles_and_letters_and_open_with_their_entries() {
+    let full = Editor::default().menus();
+    let closed: Vec<Menu<Msg>> = full.iter().map(Menu::closed).collect();
+    assert_eq!(closed[0].title(), "Fichier");
+    assert_eq!(closed[0].mnemonic(), Some('F'));
+    assert!(closed.iter().all(|menu| menu.entries.is_empty()));
+    assert!(
+        !full[0].entries.is_empty(),
+        "témoin : le menu complet a ses entrées"
+    );
+    let reference = window(Editor::default(), 600., 400.);
+    let mut w = window(Titles::default(), 600., 400.);
+    for index in 0..3 {
+        assert_eq!(w.bounds(title(index)), reference.bounds(title(index)));
+        assert_eq!(
+            w.accessible(title(index)).map(|t| t.name),
+            reference.accessible(title(index)).map(|t| t.name)
+        );
+    }
+    w.click(title(2)).unwrap();
+    w.click(entry(0)).unwrap();
+    assert!(w.app().0.grid, "l'entrée du menu ouvert au clic");
+    key(&mut w, KeyCode::F10, NONE);
+    assert_eq!(w.app().0.menus.open_menu(), Some(0));
+    assert!(
+        w.find(entry(0)).is_some(),
+        "les entrées du menu ouvert par F10"
+    );
+}

@@ -32,8 +32,9 @@ pub(crate) use linux::secrets;
 pub(crate) use macos::secrets;
 #[cfg(target_os = "windows")]
 pub(crate) use windows::secrets;
-// Surface partagée sur la carte graphique (`ui::shared_surface`) : Windows seulement.
-#[cfg(target_os = "windows")]
+// Surface partagée sur la carte graphique (`ui::shared_surface`) : Windows seulement,
+// option `shared-surface`.
+#[cfg(all(target_os = "windows", feature = "shared-surface"))]
 pub(crate) use windows::shared_surface;
 // Presse-papiers de l'application (`crate::clipboard`) : Windows seulement.
 #[cfg(target_os = "windows")]

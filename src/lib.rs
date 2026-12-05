@@ -27,6 +27,22 @@
 //! - [`platform::headless`]: windowless test harness with deterministic text metrics.
 //! - [`Error`] and [`Result`]: the error type returned by every fallible API.
 //!
+//! # Optional features
+//!
+//! None is enabled by default, so that light applications do not compile what they do not
+//! use:
+//!
+//! - `editor`: the components of editing tools, `ui::editor` (tree, fields, property
+//!   grid, menu bar, colour picker, sequencer, curves, node graph…), `ui::dock` (docked
+//!   panels) and `ui::commands::CommandPalette`.
+//! - `shared-surface`: `ui::shared_surface`, an image drawn by another renderer on the
+//!   graphics card and shown under the interface (Windows).
+//!
+//! ```toml
+//! [dependencies]
+//! karbon-ui = { version = "…", features = ["editor", "shared-surface"] }
+//! ```
+//!
 //! # Platforms
 //!
 //! Interactive backends exist for Windows (Win32, Direct2D, DirectWrite), macOS (AppKit,
@@ -78,6 +94,7 @@
 //! }
 //! ```
 #![warn(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 pub mod application;
 pub mod clipboard;
 pub mod diagnostics;
