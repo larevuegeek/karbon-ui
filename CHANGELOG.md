@@ -1,5 +1,12 @@
 # Changements
 
+## 0.3.38
+
+- **Sous-liste dans un menu** : une entrée de menu (`role="menuitem"`) qui porte
+  `aria-expanded={ouvert}` déplie sa sous-liste sans fermer le menu, au clic comme au
+  clavier. Les autres entrées, celles de la sous-liste comprises, ferment le menu comme
+  avant. Jusqu'ici, le menu se fermait aussitôt la sous-liste dépliée.
+
 ## 0.3.37
 
 **À savoir avant de mettre à jour** : l'éditeur et le partage d'image ne sont plus compilés

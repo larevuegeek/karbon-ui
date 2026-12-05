@@ -13,6 +13,8 @@ pub(super) struct Model {
     pub(super) hidden: bool,
     pub(super) disabled: bool,
     pub(super) long: bool,
+    /// Entrée 115 « Ajouter à » qui déplie une sous-liste (`aria-expanded`).
+    pub(super) submenu: Option<bool>,
     pub(super) actions: Vec<u64>,
     pub(super) requests: Vec<ContextMenuRequest>,
     pub(super) text: String,
@@ -27,6 +29,7 @@ impl Default for Model {
             hidden: false,
             disabled: false,
             long: false,
+            submenu: None,
             actions: vec![],
             requests: vec![],
             text: String::new(),
@@ -106,24 +109,34 @@ impl Application for App {
                         ),
                     )
                 } else {
-                    Element::column(
-                        110,
-                        vec![
-                            Element::custom(
-                                111,
-                                MenuItem::new("Lire", Msg::Click(11)).shortcut("Entrée"),
-                            ),
-                            Element::custom(
-                                112,
-                                MenuItem::new("Indisponible", Msg::Click(12)).disabled(),
-                            ),
-                            Element::custom(113, MenuSeparator),
-                            Element::custom(
-                                114,
-                                MenuItem::new("Ouvrir un dialogue", Msg::Click(12)),
-                            ),
-                        ],
-                    )
+                    let mut items = vec![
+                        Element::custom(
+                            111,
+                            MenuItem::new("Lire", Msg::Click(11)).shortcut("Entrée"),
+                        ),
+                        Element::custom(
+                            112,
+                            MenuItem::new("Indisponible", Msg::Click(12)).disabled(),
+                        ),
+                        Element::custom(113, MenuSeparator),
+                        Element::custom(
+                            114,
+                            MenuItem::new("Ouvrir un dialogue", Msg::Click(12)),
+                        ),
+                    ];
+                    if let Some(open) = m.submenu {
+                        items.push(
+                            Element::custom(115, MenuItem::new("Ajouter à", Msg::Click(13)))
+                                .expanded(Some(open)),
+                        );
+                        if open {
+                            items.push(Element::custom(
+                                116,
+                                MenuItem::new("Playlist", Msg::Click(14)),
+                            ));
+                        }
+                    }
+                    Element::column(110, items)
                 };
                 (config.menu(), content)
             } else {
@@ -191,6 +204,7 @@ impl Application for App {
             4 => m.popup = None,
             6 => m.modal = false,
             12 => m.modal = true,
+            13 => m.submenu = m.submenu.map(|open| !open),
             _ => {}
         }
         true

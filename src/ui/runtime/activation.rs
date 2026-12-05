@@ -27,6 +27,8 @@ impl UiRuntime {
         {
             return;
         }
+        // Une entrée qui porte `aria-expanded` déplie une sous-liste dans le menu : le
+        // menu reste ouvert.
         let close_menu = self
             .root
             .as_ref()
@@ -34,6 +36,7 @@ impl UiRuntime {
             .filter(|n| {
                 let role = popover::config(n).and_then(|p| p.kind.item_role());
                 n.find(id)
+                    .filter(|n| n.expanded.is_none())
                     .and_then(|n| n.widget.as_ref())
                     .is_some_and(|w| Some(w.semantics().role) == role)
             })

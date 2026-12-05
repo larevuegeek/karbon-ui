@@ -457,7 +457,7 @@ au clavier et l’accessibilité.
 
 | Attribut | Effet |
 | --- | --- |
-| `menu` / `listbox` (`k-popover`) | Menu (rôle Menu, entrées `role="menuitem"`) ou liste de choix (rôle List, options `role="option"`) : seules les entrées sont focalisables ; Haut/Bas (en boucle), Début/Fin, Entrée/Espace ; choisir une entrée envoie son message puis `onclose` |
+| `menu` / `listbox` (`k-popover`) | Menu (rôle Menu, entrées `role="menuitem"`) ou liste de choix (rôle List, options `role="option"`) : seules les entrées sont focalisables ; Haut/Bas (en boucle), Début/Fin, Entrée/Espace ; choisir une entrée envoie son message puis `onclose`, sauf une entrée qui porte `aria-expanded` (elle déplie une sous-liste dans le menu, qui reste ouvert) |
 | `combobox` (`k-popover`) | Liste de suggestions non modale sous un champ texte (`anchor` = le champ), voir plus bas |
 | `placement` | `top`, `right`, `bottom` (défaut), `left`, suivi de `-start` (défaut), `-center` ou `-end` (`bottom-end` : sous l’ancre, bords droits alignés). Si le côté choisi manque de place et que l’opposé en a plus, le panneau bascule ; il est ensuite décalé pour rester dans la fenêtre |
 | `offset="8"` | Distance à l’ancre en px (défaut 4, échelle du contexte appliquée) ; `offset={expr}` la calcule (`f32`, bornée à 0–256), par exemple selon que le menu s’ouvre au pointeur ou sous un bouton |
@@ -483,7 +483,9 @@ au clavier et l’accessibilité.
 - **Limites** : un seul popover ouvert à la fois (pas de sous-menus en cascade) ; un
   popover `menu`, `listbox` ou panneau est modal pour le clavier : à l’ouverture, le
   focus quitte le déclencheur. Une entrée `menu`/`listbox` envoie `onclose` après son
-  message : des interrupteurs qui laissent le panneau ouvert s’écrivent dans un panneau
+  message, sauf une entrée de menu qui porte `aria-expanded={ouvert}` : elle déplie une
+  sous-liste dans le menu (« Ajouter à une playlist » → les playlists) et le menu reste
+  ouvert. Des interrupteurs qui laissent le panneau ouvert s’écrivent dans un panneau
   simple (sans `menu`).
 
 **Suggestions pendant la saisie** (`combobox`) : la liste est ancrée au champ, peinte

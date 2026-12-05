@@ -45,6 +45,32 @@ fn menu_arrows_wrap_skip_disabled_and_activation_closes_once() {
 }
 
 #[test]
+fn an_entry_with_aria_expanded_unfolds_its_list_and_keeps_the_menu_open() {
+    let mut f = Fixture::new();
+    f.m.borrow_mut().submenu = Some(false);
+    f.open(true);
+    // Au clavier.
+    f.focus(115);
+    f.key(Key::Enter, false);
+    assert!(f.m.borrow().popup.is_some());
+    assert_eq!(f.m.borrow().submenu, Some(true));
+    // À la souris : replier, puis déplier encore.
+    for open in [false, true] {
+        let p = center(&f.ui, 115);
+        f.event(UiEvent::PointerDown(p));
+        f.event(UiEvent::PointerUp(p));
+        assert!(f.m.borrow().popup.is_some());
+        assert_eq!(f.m.borrow().submenu, Some(open));
+    }
+    // Une entrée de la sous-liste ferme le menu, comme les autres.
+    let p = center(&f.ui, 116);
+    f.event(UiEvent::PointerDown(p));
+    f.event(UiEvent::PointerUp(p));
+    assert!(f.m.borrow().popup.is_none());
+    assert_eq!(f.m.borrow().actions, [2, 13, 13, 13, 14, 4]);
+}
+
+#[test]
 fn context_menu_actions_can_open_a_dialog_without_leaving_a_popup_above_it() {
     let mut f = Fixture::new();
     f.open(true);
