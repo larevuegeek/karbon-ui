@@ -119,10 +119,7 @@ impl Application for App {
                             MenuItem::new("Indisponible", Msg::Click(12)).disabled(),
                         ),
                         Element::custom(113, MenuSeparator),
-                        Element::custom(
-                            114,
-                            MenuItem::new("Ouvrir un dialogue", Msg::Click(12)),
-                        ),
+                        Element::custom(114, MenuItem::new("Ouvrir un dialogue", Msg::Click(12))),
                     ];
                     if let Some(open) = m.submenu {
                         items.push(

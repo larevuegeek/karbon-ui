@@ -54,8 +54,14 @@ fn clocks_and_durations() {
         "3 Std. 05 Min."
     );
     assert_eq!(Locale::Italian.duration(2. * 86_400.), "2 g 0 h");
-    assert_eq!(Locale::Chinese.duration(208. * 86_400. + 10. * 3600.), "208 天 10 小时");
-    assert_eq!(Locale::Chinese.duration(3. * 3600. + 5. * 60.), "3 小时 05 分钟");
+    assert_eq!(
+        Locale::Chinese.duration(208. * 86_400. + 10. * 3600.),
+        "208 天 10 小时"
+    );
+    assert_eq!(
+        Locale::Chinese.duration(3. * 3600. + 5. * 60.),
+        "3 小时 05 分钟"
+    );
     assert_eq!(Locale::Chinese.duration(45. * 60.), "45 分钟");
     assert_eq!(Locale::Chinese.relative_time(400 * 86_400), "1 年前");
 }
@@ -104,7 +110,14 @@ fn relative_times_in_each_language() {
             "ieri",
             "3 mesi fa",
         ),
-        (Locale::Chinese, "刚刚", "8 分钟前", "1 小时前", "昨天", "3 个月前"),
+        (
+            Locale::Chinese,
+            "刚刚",
+            "8 分钟前",
+            "1 小时前",
+            "昨天",
+            "3 个月前",
+        ),
     ];
     for (locale, now, mins, hour, yesterday, months) in cases {
         assert_eq!(locale.relative_time(20), now);
