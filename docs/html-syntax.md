@@ -279,7 +279,8 @@ Précisions (comportements que la spécification ne fixait pas) :
   `aria-label` ou de son premier titre ; `k-popover` exige `aria-label` et
   `onclose`.
 - **Glisser-déposer** : `draggable={(groupe, clé)}` (ou `DragSource`) ; la cible
-  de `ondrop` reprend ce couple ou `dropzone={(groupe, clé)}`.
+  de `ondrop` reprend ce couple ou `dropzone={(groupe, clé)}` ; `dropaxis="x"` la
+  partage en moitiés gauche et droite (haute et basse par défaut).
 - **`k-virtual-list`** : `items={collection possédée}` (ex. `Rc<Vec<T>>`),
   `item="nom"`, `row-height` ; le gabarit de ligne est construit à la demande,
   sans accès à `self` ni aux ressources du contexte.

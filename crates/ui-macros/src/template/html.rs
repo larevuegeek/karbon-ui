@@ -278,6 +278,7 @@ pub const COMMON: &[&str] = &[
     "tabindex",
     "draggable",
     "dropzone",
+    "dropaxis",
     "slot",
     "data-exit",
     "data-stagger",

@@ -249,7 +249,7 @@ dans un `<form onsubmit>`. Les valeurs restent détenues par l’application : u
 | `disabled` | Contrôle inactif (boutons, champs, cases, curseurs, `select`) |
 | `aria-label` | Nom accessible (conteneurs, contrôles, `dialog`, `k-popover`) |
 | `tabindex="-1"` | Exclu de la navigation au clavier |
-| `draggable={(groupe, clé)}`, `ondrop`, `dropzone={(groupe, clé)}` | Glisser-déposer interne ; la cible reprend le `draggable` du même élément si `dropzone` est absent |
+| `draggable={(groupe, clé)}`, `ondrop`, `dropzone={(groupe, clé)}`, `dropaxis="x"` | Glisser-déposer interne ; la cible reprend le `draggable` du même élément si `dropzone` est absent ; `dropaxis="x"` dépose à gauche ou à droite (en haut ou en bas par défaut) |
 | `data-exit`, `data-stagger`, `data-replay` | Animations (voir plus bas) ; les autres `data-*` sont ignorés |
 
 ## Feuille de style par défaut

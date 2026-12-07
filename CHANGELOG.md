@@ -1,5 +1,14 @@
 # Changements
 
+## 0.3.39
+
+- **Dépôt à gauche ou à droite** : dans un gabarit, `dropaxis="x"` à côté de `dropzone`
+  et `ondrop` partage la cible en moitiés gauche et droite (`DropPosition::Before` à
+  gauche, `After` à droite), et le trait de dépôt devient vertical. La valeur peut être
+  calculée : `dropaxis={if seul {"y"} else {"x"}}`. Sans l'attribut, rien ne change
+  (moitiés haute et basse). `dropaxis` sans `dropzone` ni `ondrop` est refusé à la
+  compilation.
+
 ## 0.3.38
 
 - **Sous-liste dans un menu** : une entrée de menu (`role="menuitem"`) qui porte

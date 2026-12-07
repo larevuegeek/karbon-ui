@@ -243,11 +243,19 @@ impl Generator {
                     ));
                 }
             };
+            // `dropaxis="x"` : la moitié gauche dépose avant, la droite après.
+            let axis = match e.attr("dropaxis").map(|a| &a.value) {
+                Some(Value::Expr(t)) => format!(".axis({R}::ui::template::drop_axis({}))", self.out.value(t)),
+                Some(Value::Text(t)) => format!(".axis({R}::ui::template::drop_axis({t:?}))"),
+                _ => String::new(),
+            };
             post += &format!(
-                "__ui_el=__ui_el.drop_target({R}::ui::template::drop_target({key},{handler}));"
+                "__ui_el=__ui_el.drop_target({R}::ui::template::drop_target({key},{handler}){axis});"
             );
         } else if let Some(a) = e.attr("dropzone") {
             return Err(a.loc.error("dropzone needs ondrop={Msg::Dropped}"));
+        } else if let Some(a) = e.attr("dropaxis") {
+            return Err(a.loc.error("dropaxis goes with dropzone and ondrop"));
         }
         if let Some(a) = e.attr("onscroll") {
             let handler = self.message(a)?;

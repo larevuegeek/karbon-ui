@@ -310,6 +310,15 @@ pub fn drop_target<M: 'static>(
     crate::ui::drag_drop::DropTarget::new(key.group, key.key, handler)
 }
 
+/// Axis of a `dropaxis` drop target: `"x"` (or `"horizontal"`) splits it into left and
+/// right halves, anything else into top and bottom halves.
+pub fn drop_axis(value: &str) -> crate::ui::element::Axis {
+    match value {
+        "x" | "horizontal" => crate::ui::element::Axis::Horizontal,
+        _ => crate::ui::element::Axis::Vertical,
+    }
+}
+
 impl Element {
     /// Animation played by a non-interactive copy of this element when it disappears
     /// from the view between two rebuilds (template `data-exit`).
