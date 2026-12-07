@@ -15,7 +15,9 @@ pub(crate) fn role(role: Role) -> &'static NSString {
             Role::Button => NSAccessibilityButtonRole,
             Role::Link => NSAccessibilityLinkRole,
             Role::Image => NSAccessibilityImageRole,
-            Role::Heading => NSAccessibilityHeadingRole,
+            // Valeur de `NSAccessibilityHeadingRole`, symbole absent d'AppKit avant macOS 26 :
+            // le lier empêche l'appli de démarrer sur les versions antérieures.
+            Role::Heading => objc2_foundation::ns_string!("AXHeading"),
             Role::TextInput => NSAccessibilityTextFieldRole,
             Role::Checkbox | Role::Switch => NSAccessibilityCheckBoxRole,
             Role::RadioButton => NSAccessibilityRadioButtonRole,

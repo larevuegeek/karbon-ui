@@ -1,5 +1,12 @@
 # Changements
 
+## 0.3.40
+
+- **macOS antérieurs à macOS 26** : une application démarre de nouveau sur Sequoia,
+  Sonoma et les versions plus anciennes. Le rôle d'accessibilité des titres est donné
+  par sa valeur (`AXHeading`) au lieu du symbole `NSAccessibilityHeadingRole`, absent
+  d'AppKit avant macOS 26 : le lier faisait refuser le lancement par le système.
+
 ## 0.3.39
 
 - **Dépôt à gauche ou à droite** : dans un gabarit, `dropaxis="x"` à côté de `dropzone`
