@@ -105,6 +105,23 @@ pub(in crate::platform::macos) fn key(id: WindowId, event: &NSEvent, down: bool)
     use crate::ui::runtime::Key;
     let m = events::modifiers(event);
     let code = event.keyCode();
+    // `Application::key` voit la touche avant son traitement ordinaire, sauf pendant une
+    // composition (elle va à l'IME).
+    if !down || with(id, |s| Ok(s.marked().is_some())) != Some(true) {
+        let press = crate::ui::runtime::KeyPress {
+            repeat: down && event.isARepeat(),
+            shift: m.shift,
+            control: m.control,
+            alt: m.option,
+            meta: m.command,
+            scancode: u32::from(code),
+            ..crate::ui::runtime::KeyPress::new(
+                super::super::keycodes::key_code(code, events::base_character(event)),
+                down,
+            )
+        };
+        with(id, |s| s.key_press(press));
+    }
     if !down {
         if let Some(key) = events::key(code) {
             with(id, |s| s.input(UiEvent::KeyUp(key)));

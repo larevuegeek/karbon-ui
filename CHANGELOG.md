@@ -1,5 +1,24 @@
 # Changements
 
+## 0.3.41
+
+- **Raccourcis globaux** : nouveau module `karbon_ui::hotkeys`. `GlobalHotkeys`
+  enregistre des combinaisons qui arrivent à l'application même quand une autre a le
+  clavier (un jeu, un navigateur) : `RegisterHotKey` sous Windows, raccourcis Carbon sous
+  macOS (sans permission d'accessibilité), saisie de touches sur la fenêtre racine sous
+  X11, portail `GlobalShortcuts` sous Wayland (le bureau confirme et peut changer les
+  combinaisons ; `configure()` ouvre ses réglages). `Hotkey` lit et écrit la forme texte
+  (`Ctrl+Alt+P`), se construit depuis un `KeyPress` et dit si la combinaison laisse les
+  touches de frappe libres (`is_safe`). Chaque raccourci revient `Active`, `Taken` (pris
+  par une autre application) ou `Unavailable`. Voir [docs/hotkeys.md](docs/hotkeys.md).
+- **`Application::key` sous macOS et Linux** : les touches arrivent désormais sur les
+  trois systèmes (X11 et Wayland compris, répétitions comprises), nommées d'après la
+  disposition active. Sous macOS, rien n'arrive pendant une composition de méthode de
+  saisie.
+- **`autofocus={cond}` dans les gabarits** : sur un champ texte, de recherche ou de mot
+  de passe, le champ prend le focus quand il apparaît. Changer son `id` le fait
+  apparaître de nouveau, ce qui sert à le refocaliser depuis un raccourci.
+
 ## 0.3.40
 
 - **macOS antérieurs à macOS 26** : une application démarre de nouveau sur Sequoia,

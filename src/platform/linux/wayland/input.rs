@@ -296,6 +296,10 @@ impl Wayland {
             wl_keyboard::EV_KEY => {
                 self.seat.serial = event.uint(0);
                 let (code, state) = (event.uint(2), event.uint(3));
+                let press = self.seat.keys.press(code, state == PRESSED, false);
+                if let (Some(id), Some(press)) = (self.seat.keyboard_window, press) {
+                    self.with(id, |w| w.session.key_press(press));
+                }
                 let events = self.seat.keys.key(code, state == PRESSED, Instant::now());
                 if let Some(id) = self.seat.keyboard_window {
                     for ui in events {

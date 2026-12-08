@@ -254,6 +254,12 @@ impl Session {
         self.frame_wait_over(now);
         self.frame_clock = true;
     }
+    /// Touche pour `Application::key`, avant son traitement ordinaire.
+    pub fn key_press(&mut self, press: crate::ui::runtime::KeyPress) -> crate::Result<()> {
+        self.prepare()?;
+        self.dirty |= self.runtime.key_input(press).repaint;
+        Ok(())
+    }
     /// Envoie `event` au runtime ; la boucle applique les demandes de presse-papiers.
     pub fn input(&mut self, event: UiEvent) -> crate::Result<EventResult> {
         // Déplacements et réveils : l'arbre de l'image précédente suffit ; la préparation

@@ -251,6 +251,12 @@ impl Session {
             .prepare_at(context, chrome, &mut self.renderer, Instant::now())
     }
     /// Envoie `event` au runtime et applique sa réponse (presse-papiers, curseur).
+    /// Touche pour `Application::key` (avant son traitement ordinaire).
+    pub fn key_press(&mut self, press: crate::ui::runtime::KeyPress) -> crate::Result<()> {
+        self.prepare()?;
+        self.dirty |= self.runtime.key_input(press).repaint;
+        Ok(())
+    }
     pub fn input(&mut self, event: UiEvent) -> crate::Result<EventResult> {
         // Déplacements et réveils : l'arbre de l'image précédente suffit ; la préparation
         // attend la prochaine image (comme sous Windows).

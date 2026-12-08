@@ -207,6 +207,7 @@ impl Generator {
                         "readonly",
                         "maxlength",
                         "for",
+                        "autofocus",
                     ],
                 )?;
                 let value = match e.attr("value") {
@@ -250,6 +251,14 @@ impl Generator {
                 }
                 if let Some(a) = e.attr("onkeydown") {
                     widget += &format!(".on_key({})", self.message(a)?);
+                }
+                // Le champ prend le clavier quand il apparaît (un nouvel `id` le fait
+                // apparaître de nouveau).
+                if let Some(a) = e.attr("autofocus") {
+                    let focus = self.boolean(a)?;
+                    widget = format!(
+                        "{{let __ui_input={widget};if {focus}{{__ui_input.autofocus()}}else{{__ui_input}}}}"
+                    );
                 }
                 format!(
                     "{R}::ui::template::Node::widget(__ui_id,{{let mut __ui_widget={widget};__ui_widget.enabled=!{disabled};__ui_widget.read_only={readonly};__ui_widget}})"

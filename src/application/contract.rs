@@ -318,8 +318,8 @@ pub trait Application: 'static {
     /// ignoring the keys.
     ///
     /// The key keeps its usual effect on the interface: Tab moves the focus, Enter
-    /// activates the focused control, Escape closes a menu. Not delivered on macOS and
-    /// Linux yet.
+    /// activates the focused control, Escape closes a menu. Delivered on Windows, macOS
+    /// and Linux (X11 and Wayland); on macOS, not while an input method composes text.
     fn key(&mut self, press: crate::ui::runtime::KeyPress) -> bool {
         let _ = press;
         false

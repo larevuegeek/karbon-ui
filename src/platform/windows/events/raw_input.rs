@@ -224,6 +224,13 @@ pub(super) fn is_bare_key_menu(wparam: usize, lparam: isize) -> bool {
     (wparam & 0xFFF0) as u32 == SC_KEYMENU && lparam == 0
 }
 
+/// Le code virtuel de la touche `key` dans la disposition active (raccourcis globaux) :
+/// l'inverse des tables de `key_code` et `more_keys`.
+pub(in crate::platform::windows) fn virtual_key(key: KeyCode) -> Option<u16> {
+    (1..=0xFE)
+        .find(|&vk| key_code(vk).or_else(|| super::more_keys::added_key_code(vk)) == Some(key))
+}
+
 /// La touche de code virtuel `virtual_key`. Le code virtuel suit la disposition : sur un
 /// clavier français, la touche marquée Z donne `VK_Z`, donc `KeyCode::Z`.
 fn key_code(virtual_key: u16) -> Option<KeyCode> {

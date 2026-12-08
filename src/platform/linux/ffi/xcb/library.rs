@@ -87,6 +87,17 @@ library! {
         fn xcb_create_gc(c: *mut xcb_connection_t, cid: u32, drawable: u32, value_mask: u32, value_list: *const c_void) -> xcb_void_cookie_t;
         fn xcb_free_gc(c: *mut xcb_connection_t, gc: u32) -> xcb_void_cookie_t;
         fn xcb_put_image(c: *mut xcb_connection_t, format: u8, drawable: u32, gc: u32, width: u16, height: u16, dst_x: i16, dst_y: i16, left_pad: u8, depth: u8, data_len: u32, data: *const u8) -> xcb_void_cookie_t;
+        fn xcb_request_check(c: *mut xcb_connection_t, cookie: xcb_void_cookie_t) -> *mut xcb_generic_error_t;
+        fn xcb_grab_key_checked(c: *mut xcb_connection_t, owner_events: u8, grab_window: u32, modifiers: u16, key: u8, pointer_mode: u8, keyboard_mode: u8) -> xcb_void_cookie_t;
+        fn xcb_ungrab_key(c: *mut xcb_connection_t, key: u8, grab_window: u32, modifiers: u16) -> xcb_void_cookie_t;
+        fn xcb_get_keyboard_mapping(c: *mut xcb_connection_t, first_keycode: u8, count: u8) -> xcb_cookie_t;
+        fn xcb_get_keyboard_mapping_reply(c: *mut xcb_connection_t, cookie: xcb_cookie_t, e: *mut *mut xcb_generic_error_t) -> *mut xcb_mapping_reply_t;
+        fn xcb_get_keyboard_mapping_keysyms(r: *const xcb_mapping_reply_t) -> *mut u32;
+        fn xcb_get_keyboard_mapping_keysyms_length(r: *const xcb_mapping_reply_t) -> c_int;
+        fn xcb_get_modifier_mapping(c: *mut xcb_connection_t) -> xcb_cookie_t;
+        fn xcb_get_modifier_mapping_reply(c: *mut xcb_connection_t, cookie: xcb_cookie_t, e: *mut *mut xcb_generic_error_t) -> *mut xcb_mapping_reply_t;
+        fn xcb_get_modifier_mapping_keycodes(r: *const xcb_mapping_reply_t) -> *mut u8;
+        fn xcb_get_modifier_mapping_keycodes_length(r: *const xcb_mapping_reply_t) -> c_int;
     }
 }
 /// Table XCB du processus ; `None` sans `libxcb.so.1`.

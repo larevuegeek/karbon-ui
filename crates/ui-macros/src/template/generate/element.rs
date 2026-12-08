@@ -245,7 +245,9 @@ impl Generator {
             };
             // `dropaxis="x"` : la moitié gauche dépose avant, la droite après.
             let axis = match e.attr("dropaxis").map(|a| &a.value) {
-                Some(Value::Expr(t)) => format!(".axis({R}::ui::template::drop_axis({}))", self.out.value(t)),
+                Some(Value::Expr(t)) => {
+                    format!(".axis({R}::ui::template::drop_axis({}))", self.out.value(t))
+                }
                 Some(Value::Text(t)) => format!(".axis({R}::ui::template::drop_axis({t:?}))"),
                 _ => String::new(),
             };

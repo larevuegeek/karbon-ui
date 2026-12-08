@@ -25,6 +25,15 @@ pub(crate) mod offscreen;
 mod shared;
 #[cfg(target_os = "windows")]
 mod windows;
+// Raccourcis globaux (`crate::hotkeys`) ; ailleurs, aucun.
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+pub(crate) use headless::hotkeys;
+#[cfg(target_os = "linux")]
+pub(crate) use linux::hotkeys;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::hotkeys;
+#[cfg(target_os = "windows")]
+pub(crate) use windows::hotkeys;
 // Secrets du système (Gestionnaire d'identification, Trousseau, Secret Service).
 #[cfg(target_os = "linux")]
 pub(crate) use linux::secrets;

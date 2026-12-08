@@ -209,13 +209,23 @@ impl Keyboard {
     /// dispositions, quelle que soit celle en cours : les raccourcis d'édition valent par
     /// la touche physique sous une disposition cyrillique, grecque… `None` si aucun.
     pub fn latin_keysym(&self, key: u32) -> Option<Keysym> {
+        self.latin_keysym_at(key, 0)
+    }
+    /// Comme `latin_keysym`, au niveau `level` (1 : avec Maj ; le chiffre d'une touche de
+    /// la rangée du haut d'un clavier français).
+    pub fn latin_keysym_at(&self, key: u32, level: u32) -> Option<Keysym> {
         // SAFETY : disposition valide ; `syms` désigne un tableau de la disposition,
         // valide tant qu'elle vit, lu aussitôt.
         unsafe {
             (0..xkb_keymap_num_layouts(self.keymap.raw())).find_map(|layout| {
                 let mut syms: *const Keysym = std::ptr::null();
-                let count =
-                    xkb_keymap_key_get_syms_by_level(self.keymap.raw(), key, layout, 0, &mut syms);
+                let count = xkb_keymap_key_get_syms_by_level(
+                    self.keymap.raw(),
+                    key,
+                    layout,
+                    level,
+                    &mut syms,
+                );
                 (count > 0 && !syms.is_null())
                     .then(|| *syms)
                     .filter(|sym| (0x20..=0x7e).contains(sym))

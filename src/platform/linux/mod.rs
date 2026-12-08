@@ -41,6 +41,7 @@ mod desktop;
 mod ffi;
 mod fonts;
 mod graphics;
+pub(crate) mod hotkeys;
 mod imaging;
 mod ime;
 mod offscreen;

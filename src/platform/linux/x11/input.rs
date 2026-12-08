@@ -328,6 +328,9 @@ impl X11 {
         let state = u32::from(event.state);
         self.keys.modifiers(state & 0xff, 0, 0, (state >> 13) & 3);
         let code = u32::from(event.detail).saturating_sub(KEYCODE_OFFSET);
+        if let Some(press) = self.keys.press(code, pressed, repeat) {
+            self.with(id, |w, _| w.session.key_press(press));
+        }
         // Champ de saisie : la méthode d'entrée voit la touche d'abord.
         let keysym = self.keys.keysym(code);
         if self.ime_key(id, (keysym, code, state), pressed, repeat) {

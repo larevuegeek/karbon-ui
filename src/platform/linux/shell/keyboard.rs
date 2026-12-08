@@ -3,10 +3,11 @@
 //! texte saisi avec les touches mortes (`Compose` de la locale) et répétition des touches
 //! côté client (`wl_keyboard.repeat_info` sous Wayland). Partagé par les boucles Wayland et
 //! X11.
+use super::key_codes;
 use crate::{
     platform::linux::ffi::xkb::{Composed, Keyboard, Keysym},
     ui::{
-        runtime::{Key, UiEvent},
+        runtime::{Key, KeyCode, KeyPress, UiEvent},
         text_input::EditCommand,
     },
 };
@@ -179,6 +180,33 @@ impl Keys {
             logo: xkb.active(c"Mod4"),
         }
     }
+    /// La touche `code` (evdev) pour `Application::key`, avec les modificateurs du moment :
+    /// nommée d'après le symbole de la disposition active, sinon d'après la disposition
+    /// latine (clavier cyrillique), sinon d'après son chiffre avec Maj (clavier français).
+    pub fn press(&self, code: u32, pressed: bool, repeat: bool) -> Option<KeyPress> {
+        let xkb = self.xkb.as_ref()?;
+        let key = code + EVDEV_OFFSET;
+        let is_digit =
+            |k: &KeyCode| key_codes::keysym(*k).is_some_and(|s| (0x30..=0x39).contains(&s));
+        let key_code = key_codes::key_code(xkb.keysym(key))
+            .or_else(|| xkb.latin_keysym(key).and_then(key_codes::key_code))
+            .or_else(|| {
+                xkb.latin_keysym_at(key, 1)
+                    .and_then(key_codes::key_code)
+                    .filter(is_digit)
+            })
+            .unwrap_or(KeyCode::Unidentified);
+        let m = self.modifiers_now();
+        Some(KeyPress {
+            repeat,
+            shift: m.shift,
+            control: m.control,
+            alt: m.alt,
+            meta: m.logo,
+            scancode: code,
+            ..KeyPress::new(key_code, pressed)
+        })
+    }
     /// Touche enfoncée (`pressed`) ou relâchée : événements du moteur, dans l'ordre.
     pub fn key(&mut self, code: u32, pressed: bool, now: Instant) -> Vec<UiEvent> {
         let key = code + EVDEV_OFFSET;
@@ -248,22 +276,26 @@ impl Keys {
     pub fn next_repeat(&self) -> Option<Instant> {
         self.held.as_ref().map(|h| h.next)
     }
-    /// Répétitions échues à `now`.
-    pub fn repeat(&mut self, now: Instant) -> Vec<UiEvent> {
+    /// Répétitions échues à `now` : la touche pour `Application::key`, puis les
+    /// événements du moteur.
+    pub fn repeat(&mut self, now: Instant) -> (Option<KeyPress>, Vec<UiEvent>) {
         let Some(held) = &mut self.held else {
-            return Vec::new();
+            return (None, Vec::new());
         };
         if held.next > now {
-            return Vec::new();
+            return (None, Vec::new());
         }
         if self.rate <= 0 {
             // `repeat_info` a désactivé la répétition pendant que la touche est tenue.
             self.held = None;
-            return Vec::new();
+            return (None, Vec::new());
         }
         held.next = now + Duration::from_secs_f64(1. / f64::from(self.rate));
         let key = held.key;
-        self.events(key, true)
+        (
+            self.press(key - EVDEV_OFFSET, true, true),
+            self.events(key, true),
+        )
     }
 }
 /// Locale des séquences de composition (`LC_ALL`, `LC_CTYPE`, `LANG`, sinon `C`).

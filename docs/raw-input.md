@@ -9,7 +9,8 @@ plus de ce qui existe et sans rien en retirer :
 - **`Application::key`** : toutes les touches du clavier.
 
 Code : `src/ui/runtime/raw_input/` (types et acheminement, indépendants du système),
-`src/platform/windows/events/raw_input.rs` (Windows). Tests :
+`src/platform/windows/events/raw_input.rs` (Windows), `src/platform/macos/keycodes.rs`
+(macOS), `src/platform/linux/shell/key_codes.rs` (Linux). Tests :
 `src/ui/tests/runtime/raw_input.rs`.
 
 ## `on_pointer`
@@ -74,9 +75,14 @@ fn key(&mut self, press: KeyPress) -> bool {
 
 ## Ce qui n'est pas fait
 
-- **Windows seulement** : sous macOS et Linux, ces entrées n'arrivent pas encore (les
-  applications existantes n'y voient aucun changement). Les touches tenues avec Alt
-  (`WM_SYSKEYDOWN`) ne sont pas données.
+- **`on_pointer` sous Windows seulement** : sous macOS et Linux, les boutons de la
+  souris n'y arrivent pas encore.
+- **`key` sous macOS et Linux** (depuis 0.3.41) : la touche est nommée d'après la
+  disposition active, comme sous Windows ; une touche sans lettre latine (clavier
+  cyrillique) prend celle de la disposition latine, et les chiffres d'un clavier
+  français arrivent comme chiffres. `physical` n'y est pas renseigné ; `scancode` porte
+  le code de touche du système (`keyCode` sous macOS, code evdev sous Linux). Sous
+  macOS, rien n'arrive pendant qu'une méthode de saisie compose un caractère.
 - Ni la molette dans `PointerEvent` (elle a `onwheel`), ni les boutons 4 et 5, ni le
   pavé numérique.
 

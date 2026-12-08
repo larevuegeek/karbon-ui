@@ -61,6 +61,8 @@
 //! ```
 mod app;
 mod backend;
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+pub(crate) mod hotkeys;
 mod png;
 mod raster;
 mod resources;

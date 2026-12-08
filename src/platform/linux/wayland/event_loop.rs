@@ -265,7 +265,11 @@ impl Wayland {
             self.pending.extend(commands.unwrap_or_default());
         }
         if let Some(id) = self.seat.keyboard_window {
-            for event in self.seat.keys.repeat(now) {
+            let (press, events) = self.seat.keys.repeat(now);
+            if let Some(press) = press {
+                self.with(id, |w| w.session.key_press(press));
+            }
+            for event in events {
                 self.send(id, event);
             }
         }

@@ -304,7 +304,10 @@ Extensions ajoutées (utiles aux exemples portés) : `class:nom={cond}`,
 `style={ViewStyle}`, `{#each …}{:else}…{/each}`, `{@include "f.ui" slot="x"}`,
 `<form onsubmit>` avec `button type="submit"` et Entrée dans les champs,
 `indeterminate` sur une case, `readonly`, `maxlength`, `option selected`,
-`placeholder` sur `select`, `k-popover menu`.
+`placeholder` sur `select`, `k-popover menu`,
+`autofocus={cond}` sur un champ texte, de recherche ou de mot de passe (le champ prend
+le focus quand il apparaît ; changer son `id` le fait apparaître de nouveau, donc
+reprendre le focus).
 
 Écarts :
 

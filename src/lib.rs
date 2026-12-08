@@ -99,6 +99,7 @@ pub mod application;
 pub mod clipboard;
 pub mod diagnostics;
 mod error;
+pub mod hotkeys;
 pub mod intl;
 mod json;
 pub mod navigation;

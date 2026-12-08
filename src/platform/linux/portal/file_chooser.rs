@@ -108,7 +108,7 @@ fn close(connection: &Connection, handle: &str) {
     }
 }
 /// Jeton de requête unique dans le processus (lettres, chiffres et `_` seulement).
-fn handle_token() -> String {
+pub(super) fn handle_token() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     format!(
         "karbon_{}_{}",

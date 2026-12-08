@@ -18,3 +18,4 @@ mod raw_input;
 mod scancode;
 pub(crate) mod text;
 pub(crate) use procedure::*;
+pub(in crate::platform::windows) use raw_input::virtual_key;

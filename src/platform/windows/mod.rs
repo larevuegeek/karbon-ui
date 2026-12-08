@@ -22,6 +22,7 @@ mod events;
 mod ffi;
 mod fonts;
 mod graphics;
+pub(crate) mod hotkeys;
 mod imaging;
 mod offscreen;
 mod present;
