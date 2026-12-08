@@ -1,5 +1,11 @@
 # Changements
 
+## 0.3.42
+
+- **`Application::interface_zoom` dans les aperçus** : l'export hors écran (`--export`,
+  bancs d'essai) applique le zoom choisi par l'application, comme la fenêtre Windows et
+  le harnais headless : la vue reçoit moins de place et une échelle plus grande.
+
 ## 0.3.41
 
 - **Raccourcis globaux** : nouveau module `karbon_ui::hotkeys`. `GlobalHotkeys`

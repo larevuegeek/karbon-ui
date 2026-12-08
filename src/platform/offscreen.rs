@@ -90,6 +90,8 @@ struct Session<O> {
     chrome: ChromeState,
     width: u32,
     height: u32,
+    /// Zoom de l'interface choisi par l'application, lu une fois chargée.
+    zoom: f32,
 }
 impl<O: Offscreen> Session<O> {
     fn open<B: Backend<Offscreen = O>>(
@@ -121,18 +123,21 @@ impl<O: Offscreen> Session<O> {
                 Ok(())
             },
         )?;
+        // Comme une fenêtre : la vue reçoit moins de place et une échelle plus grande.
+        let zoom = ui.interface_zoom();
         let context = ViewContext {
-            width: options.width as f32,
+            width: options.width as f32 / zoom,
             height: (options.height
                 - if options.title_bar {
                     TITLE_BAR_HEIGHT as u32
                 } else {
                     0
-                }) as f32,
+                }) as f32
+                / zoom,
             theme: options.theme,
             transparent: options.transparent,
             backend: offscreen.label(),
-            scale: options.scale,
+            scale: options.scale * zoom,
         };
         Ok(Self {
             ui,
@@ -145,6 +150,7 @@ impl<O: Offscreen> Session<O> {
             },
             width: (options.width as f32 * options.scale).round() as u32,
             height: (options.height as f32 * options.scale).round() as u32,
+            zoom,
         })
     }
     fn prepare(&mut self) -> crate::Result<()> {
@@ -169,7 +175,10 @@ impl<O: Offscreen> Session<O> {
         }
         if let Some((x, y)) = pointer {
             self.ui.event(crate::ui::runtime::UiEvent::PointerMove(
-                crate::ui::scene::PointF { x, y },
+                crate::ui::scene::PointF {
+                    x: x / self.zoom,
+                    y: y / self.zoom,
+                },
             ));
             self.prepare()?;
         }
@@ -177,7 +186,7 @@ impl<O: Offscreen> Session<O> {
     }
     fn render(&mut self, scale: f32) -> crate::Result<Vec<u8>> {
         self.offscreen
-            .render(self.ui.scene(), self.width, self.height, scale)
+            .render(self.ui.scene(), self.width, self.height, scale * self.zoom)
     }
 }
 
