@@ -112,7 +112,8 @@ pub(super) fn side_button(
 }
 
 /// WM_XBUTTONDOWN, WM_XBUTTONUP : les boutons 4 (précédent) et 5 (suivant) de la souris
-/// pour `on_pointer`, puis ce que Windows en fait d'habitude (`WM_APPCOMMAND`).
+/// pour `on_pointer`, puis pour `Application::key` (`KeyCode::BrowserBack`,
+/// `BrowserForward`), puis ce que Windows en fait d'habitude (`WM_APPCOMMAND`).
 pub(super) fn extra_button(
     window: Hwnd,
     (wparam, lparam): (usize, isize),
@@ -120,11 +121,27 @@ pub(super) fn extra_button(
     default_proc: impl FnOnce() -> isize,
 ) -> isize {
     use windows_sys::Win32::UI::WindowsAndMessaging::XBUTTON1;
-    let button = match ((wparam >> 16) & 0xFFFF) as u16 {
-        XBUTTON1 => PointerButton::Back,
-        _ => PointerButton::Forward,
+    let (button, key) = match ((wparam >> 16) & 0xFFFF) as u16 {
+        XBUTTON1 => (PointerButton::Back, KeyCode::BrowserBack),
+        _ => (PointerButton::Forward, KeyCode::BrowserForward),
     };
-    side_button(window, lparam, (button, down), default_proc)
+    let phase = if down {
+        PointerPhase::Down
+    } else {
+        PointerPhase::Up
+    };
+    pointer(window, lparam, phase, Some(button));
+    let press = KeyPress {
+        shift: is_pressed(VK_SHIFT),
+        control: is_pressed(VK_CONTROL),
+        alt: is_pressed(VK_MENU),
+        meta: is_pressed(VK_LWIN) || is_pressed(VK_RWIN),
+        ..KeyPress::new(key, down)
+    };
+    if runtime::raw_input(window, false, |ui| ui.key_input(press)).repaint {
+        invalidate(window);
+    }
+    default_proc()
 }
 
 /// WM_MOUSEWHEEL et WM_MOUSEHWHEEL : le tour de molette, en crans, pour les gestionnaires

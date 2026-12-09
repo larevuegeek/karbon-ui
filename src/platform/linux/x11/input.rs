@@ -275,6 +275,16 @@ impl X11 {
                     );
                 }
             }
+            // Boutons 8 et 9, sur le côté de la souris : précédent et suivant.
+            (8 | 9, _) => {
+                let key = if event.detail == 8 {
+                    crate::ui::runtime::KeyCode::BrowserBack
+                } else {
+                    crate::ui::runtime::KeyCode::BrowserForward
+                };
+                let press = self.keys.button_press(key, pressed);
+                self.with(id, |w, _| w.session.key_press(press));
+            }
             _ => {}
         }
     }

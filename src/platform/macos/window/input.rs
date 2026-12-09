@@ -99,6 +99,25 @@ pub(in crate::platform::macos) fn pointer(
     };
     with(id, |s| s.input(ui));
 }
+/// Boutons 4 et 5 de la souris (numéros 3 et 4 d'AppKit) : précédent et suivant, pour
+/// `Application::key` (`KeyCode::BrowserBack`, `BrowserForward`).
+pub(in crate::platform::macos) fn side_button(id: WindowId, event: &NSEvent, down: bool) {
+    use crate::ui::runtime::{KeyCode, KeyPress};
+    let key = match event.buttonNumber() {
+        3 => KeyCode::BrowserBack,
+        4 => KeyCode::BrowserForward,
+        _ => return,
+    };
+    let m = events::modifiers(event);
+    let press = KeyPress {
+        shift: m.shift,
+        control: m.control,
+        alt: m.option,
+        meta: m.command,
+        ..KeyPress::new(key, down)
+    };
+    with(id, |s| s.key_press(press));
+}
 /// Touche enfoncée ou relâchée ; `true` si l'événement doit passer par
 /// `interpretKeyEvents:` (texte, touche morte, IME), voir `text.rs`.
 pub(in crate::platform::macos) fn key(id: WindowId, event: &NSEvent, down: bool) -> bool {

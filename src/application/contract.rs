@@ -313,9 +313,9 @@ pub trait Application: 'static {
     /// A key pressed or released while no text field has the keyboard
     /// ([`KeyPress`](crate::ui::runtime::KeyPress)): every key of the keyboard, named
     /// after what the layout prints on it and with its place, with Shift, Ctrl and Alt.
-    /// Shortcuts of a tool or a game (Ctrl+Z, a letter per tool) and keys held to move.
-    /// Return `true` to rebuild the view. Defaults to
-    /// ignoring the keys.
+    /// Shortcuts of a tool or a game (Ctrl+Z, a letter per tool), keys held to move, and
+    /// the side buttons of the mouse ([`KeyCode::BrowserBack`](crate::ui::runtime::KeyCode)).
+    /// Return `true` to rebuild the view. Defaults to ignoring the keys.
     ///
     /// The key keeps its usual effect on the interface: Tab moves the focus, Enter
     /// activates the focused control, Escape closes a menu. Delivered on Windows, macOS

@@ -138,6 +138,12 @@ pub enum KeyCode {
     Pause,
     /// The key that opens the context menu.
     ContextMenu,
+    /// Back: the button on the side of the mouse (the fourth), or the Back key of a
+    /// keyboard. A browser goes back to the previous page.
+    BrowserBack,
+    /// Forward: the other side button of the mouse (the fifth), or the Forward key of a
+    /// keyboard. A browser goes forward to the next page.
+    BrowserForward,
     /// A key that has no name of its own in the active layout (`^`, `ù`, `$` on a French
     /// keyboard, the extra key left of Z): read its place in
     /// [`KeyPress::physical`] to bind it.
@@ -208,7 +214,8 @@ impl UiRuntime {
             return result;
         }
         let mut result = EventResult::default();
-        if self.focused_input_geometry().is_some() {
+        let navigation = matches!(press.key, KeyCode::BrowserBack | KeyCode::BrowserForward);
+        if self.focused_input_geometry().is_some() && !navigation {
             return result;
         }
         if self.panel_key(press) {

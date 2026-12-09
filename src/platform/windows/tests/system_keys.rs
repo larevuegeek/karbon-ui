@@ -143,3 +143,38 @@ fn a_bare_alt_or_f10_release_leaves_the_keyboard_to_the_application() {
     // SAFETY : fenêtre de test créée sur ce thread ; Windows valide le handle.
     assert_ne!(unsafe { DestroyWindow(window) }, 0);
 }
+
+/// Les boutons de côté de la souris et la touche Précédent d'un clavier arrivent à
+/// l'application comme `BrowserBack` et `BrowserForward`, appui et relâchement.
+#[test]
+fn side_buttons_and_the_back_key_reach_the_application() {
+    use windows_sys::Win32::UI::{
+        Input::KeyboardAndMouse::VK_BROWSER_BACK,
+        WindowsAndMessaging::{WM_XBUTTONDOWN, WM_XBUTTONUP, XBUTTON1, XBUTTON2},
+    };
+    let (_apartment, _session, window, log) = keys_window();
+    let _scope = state::enter(window);
+    let button = |b: u16| usize::from(b) << 16;
+    let point = (20 << 16) | 10;
+    // SAFETY : fenêtre de test de ce thread ; aucun pointeur dans wparam/lparam.
+    unsafe {
+        SendMessageW(window, WM_XBUTTONDOWN, button(XBUTTON1), point);
+        SendMessageW(window, WM_XBUTTONUP, button(XBUTTON1), point);
+        SendMessageW(window, WM_XBUTTONDOWN, button(XBUTTON2), point);
+        let back = lparam(0x6A) | EXTENDED;
+        SendMessageW(window, WM_KEYDOWN, VK_BROWSER_BACK as usize, back);
+    }
+    let keys: Vec<_> = log.borrow().iter().map(|p| (p.key, p.pressed)).collect();
+    assert_eq!(
+        keys,
+        [
+            (KeyCode::BrowserBack, true),
+            (KeyCode::BrowserBack, false),
+            (KeyCode::BrowserForward, true),
+            (KeyCode::BrowserBack, true),
+        ]
+    );
+    assert!(take_error().is_none());
+    // SAFETY : fenêtre de test créée sur ce thread ; Windows valide le handle.
+    assert_ne!(unsafe { DestroyWindow(window) }, 0);
+}

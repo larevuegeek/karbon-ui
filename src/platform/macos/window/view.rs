@@ -129,6 +129,14 @@ define_class!(
         fn right_mouse_down(&self, event: &NSEvent) {
             self.pointer(Pointer::Context, event);
         }
+        #[unsafe(method(otherMouseDown:))]
+        fn other_mouse_down(&self, event: &NSEvent) {
+            super::side_button(self.ivars().id, event, true);
+        }
+        #[unsafe(method(otherMouseUp:))]
+        fn other_mouse_up(&self, event: &NSEvent) {
+            super::side_button(self.ivars().id, event, false);
+        }
         #[unsafe(method(mouseExited:))]
         fn mouse_exited(&self, event: &NSEvent) {
             self.pointer(Pointer::Leave, event);

@@ -45,6 +45,8 @@ pub(super) fn key_from(
         0x91 => ScrollLock,
         0x2C => PrintScreen,
         0x13 => Pause,
+        0xA6 => BrowserBack,
+        0xA7 => BrowserForward,
         // VK_OEM_1 à VK_OEM_3, VK_OEM_4 à VK_OEM_8, VK_OEM_102 : selon leur caractère.
         0xBA..=0xC0 | 0xDB..=0xDF | 0xE2 => punctuation(character(virtual_key)),
         _ => return None,

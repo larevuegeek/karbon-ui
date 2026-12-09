@@ -207,6 +207,18 @@ impl Keys {
             ..KeyPress::new(key_code, pressed)
         })
     }
+    /// Un bouton de côté de la souris (`KeyCode::BrowserBack`, `BrowserForward`) pour
+    /// `Application::key`, avec les modificateurs du moment.
+    pub fn button_press(&self, key: KeyCode, pressed: bool) -> KeyPress {
+        let m = self.modifiers_now();
+        KeyPress {
+            shift: m.shift,
+            control: m.control,
+            alt: m.alt,
+            meta: m.logo,
+            ..KeyPress::new(key, pressed)
+        }
+    }
     /// Touche enfoncée (`pressed`) ou relâchée : événements du moteur, dans l'ordre.
     pub fn key(&mut self, code: u32, pressed: bool, now: Instant) -> Vec<UiEvent> {
         let key = code + EVDEV_OFFSET;

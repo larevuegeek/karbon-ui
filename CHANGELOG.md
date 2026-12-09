@@ -1,5 +1,12 @@
 # Changements
 
+## 0.3.44
+
+- **Boutons de côté de la souris** : `KeyCode::BrowserBack` et `KeyCode::BrowserForward`
+  arrivent à `Application::key` pour les boutons 4 et 5 de la souris (Windows, macOS,
+  X11 et Wayland) et pour les touches Précédent et Suivant d'un clavier (Windows, Linux).
+  Un champ de saisie qui a le clavier ne les retient pas : elles ne tapent rien.
+
 ## 0.3.43
 
 - **Grille fenêtrée `<k-virtual-grid>`** (`Element::virtual_items`) : une grille de

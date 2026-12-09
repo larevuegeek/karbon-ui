@@ -40,6 +40,8 @@ const TABLE: &[(Keysym, &str, KeyCode)] = &[
     (0xff61, "Print", KeyCode::PrintScreen),
     (0xff13, "Pause", KeyCode::Pause),
     (0xff67, "Menu", KeyCode::ContextMenu),
+    (0x1008ff26, "XF86Back", KeyCode::BrowserBack),
+    (0x1008ff27, "XF86Forward", KeyCode::BrowserForward),
     (0xff14, "Scroll_Lock", KeyCode::ScrollLock),
     (0xff7f, "Num_Lock", KeyCode::NumLock),
     (0xffe5, "Caps_Lock", KeyCode::CapsLock),
@@ -143,6 +145,7 @@ mod tests {
             KeyCode::F24,
             KeyCode::PageUp,
             KeyCode::Quote,
+            KeyCode::BrowserBack,
         ] {
             assert_eq!(keysym(key).and_then(key_code), Some(key), "{key:?}");
         }

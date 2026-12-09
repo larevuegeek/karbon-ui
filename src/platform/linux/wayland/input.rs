@@ -17,6 +17,9 @@ use std::time::Instant;
 
 const BUTTON_LEFT: u32 = 0x110;
 const BUTTON_RIGHT: u32 = 0x111;
+/// Côté de la souris : BTN_SIDE et BTN_BACK (précédent), BTN_EXTRA et BTN_FORWARD (suivant).
+const BUTTONS_BACK: [u32; 2] = [0x113, 0x116];
+const BUTTONS_FORWARD: [u32; 2] = [0x114, 0x115];
 const PRESSED: u32 = 1;
 
 impl Wayland {
@@ -198,6 +201,15 @@ impl Wayland {
                     ),
                     None => self.send(id, UiEvent::ContextMenu(Some(position))),
                 }
+            }
+            (b, _) if BUTTONS_BACK.contains(&b) || BUTTONS_FORWARD.contains(&b) => {
+                let key = if BUTTONS_BACK.contains(&b) {
+                    crate::ui::runtime::KeyCode::BrowserBack
+                } else {
+                    crate::ui::runtime::KeyCode::BrowserForward
+                };
+                let press = self.seat.keys.button_press(key, pressed);
+                self.with(id, |w| w.session.key_press(press));
             }
             _ => {}
         }
