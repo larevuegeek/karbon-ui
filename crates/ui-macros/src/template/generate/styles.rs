@@ -133,7 +133,12 @@ impl Generator {
             // Feuille (texte, contrôle) : pas de modèle de conteneur.
             !matches!(
                 kind,
-                Kind::Container(_) | Kind::Dialog | Kind::Popover | Kind::Split | Kind::VirtualList
+                Kind::Container(_)
+                    | Kind::Dialog
+                    | Kind::Popover
+                    | Kind::Split
+                    | Kind::VirtualList
+                    | Kind::VirtualGrid
             ),
             chain.join("\u{1c}")
         );

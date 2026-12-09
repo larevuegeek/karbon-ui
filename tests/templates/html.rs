@@ -438,3 +438,54 @@ fn a_dialog_closed_by_any_closes_on_a_backdrop_click() {
         );
     }
 }
+
+/// Grille fenêtrée : `<k-virtual-grid>` à colonnes `auto-fill`, dont l'application
+/// construit la plage demandée.
+struct Library {
+    count: usize,
+    range: std::ops::Range<usize>,
+}
+impl Application for Library {
+    type Message = std::ops::Range<usize>;
+    fn update(&mut self, range: std::ops::Range<usize>) -> bool {
+        self.range = range;
+        true
+    }
+    fn view(&self, _: &ViewContext) -> Element {
+        let items: Vec<usize> = self.range.clone().collect();
+        let cx = TemplateContext::default();
+        ui! {@context(cx);@styles(css);
+            <div id="zone" class="library-zone">
+                <k-virtual-grid id="grid" count={self.count} start={self.range.start} onrange={|r| r}
+                                class="library-grid">
+                    {#each items as i (*i)}<div style="height:120px">Carte {i}</div>{/each}
+                </k-virtual-grid>
+            </div>
+        }
+    }
+}
+
+#[test]
+fn a_virtual_grid_builds_the_range_it_asks_for() {
+    let mut app = HeadlessApp::new(Library {
+        count: 10_000,
+        range: 0..400,
+    })
+    .unwrap();
+    app.prepare().unwrap();
+    // Plage réduite à ce qui entoure la vue, en rangées entières.
+    let range = app.app().range.clone();
+    assert_eq!(range.start, 0);
+    assert!(range.end < 400 && range.end.is_multiple_of(7), "{range:?}");
+    assert!(app.contains_text("Carte 0") && !app.contains_text("Carte 5000"));
+    // Loin dans la liste : la plage suit.
+    app.scroll("zone", 0., 60_000.).unwrap();
+    for _ in 0..5 {
+        app.prepare().unwrap();
+    }
+    let range = app.app().range.clone();
+    assert!(range.start > 1_000, "{range:?}");
+    // Le milieu de la plage est dans la vue.
+    let middle = (range.start + range.end) / 2;
+    assert!(app.contains_text(&format!("Carte {middle}")), "{range:?}");
+}

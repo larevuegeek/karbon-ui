@@ -352,10 +352,17 @@ fn measure_box(
             let gap = node.style.vertical_gap();
             super::tracks::rows(node, &mut row_heights, None, gap);
             let rows = row_heights.len();
+            let built = row_heights.iter().sum::<f32>() + gap * rows.saturating_sub(1) as f32;
+            // Grille fenêtrée : les rangées non construites gardent leur place.
+            let reserved = node.virtual_items.as_deref().map_or(0., |v| {
+                let cell = widths.first().copied().unwrap_or(0.);
+                let (top, bottom, _) =
+                    super::virtual_items::reserve(v, columns, &row_heights, gap, cell);
+                top + bottom
+            });
             SizeF {
                 width: local.width,
-                height: row_heights.iter().sum::<f32>()
-                    + node.style.vertical_gap() * rows.saturating_sub(1) as f32,
+                height: built + reserved,
             }
         }
         Layout::Split(split) => match node.children.as_mut_slice() {

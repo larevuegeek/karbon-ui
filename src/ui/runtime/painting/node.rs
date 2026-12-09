@@ -30,7 +30,7 @@ pub(crate) fn fixed_paths(root: &Element) -> (crate::ui::core::hash::FastMap<Ele
         out: &mut crate::ui::core::hash::FastMap<ElementId, ()>,
         lists: &mut bool,
     ) -> bool {
-        *lists |= node.virtual_list.is_some();
+        *lists |= node.virtual_list.is_some() || node.virtual_items.is_some();
         let mut any = layout::fixed(node);
         for child in &node.children {
             any |= walk(child, out, lists);

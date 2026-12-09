@@ -24,6 +24,7 @@ impl Element {
             scroll: None,
             scroll_offset: 0.,
             virtual_list: None,
+            virtual_items: None,
             context_menu: None,
             on_scroll: None,
             on_scroll_range: None,
@@ -183,6 +184,22 @@ impl Element {
         handler: impl Fn(crate::ui::scroll::ScrollMetrics) -> M + 'static,
     ) -> Self {
         self.on_scroll = Some(Box::new(Handler::new(handler)));
+        self
+    }
+
+    /// Make this grid a window over `count` items whose children are those from `start`
+    /// on: the grid reserves the place of the others and `on_range` receives, as the view
+    /// moves, the items to build next (see [`VirtualItems`](crate::ui::virtual_items::VirtualItems)).
+    /// Templates write it `<k-virtual-grid count={n} start={s} onrange={…}>`.
+    pub fn virtual_items<M: 'static>(
+        mut self,
+        count: usize,
+        start: usize,
+        on_range: impl Fn(std::ops::Range<usize>) -> M + 'static,
+    ) -> Self {
+        self.virtual_items = Some(Box::new(crate::ui::virtual_items::VirtualItems::new(
+            count, start, on_range,
+        )));
         self
     }
 

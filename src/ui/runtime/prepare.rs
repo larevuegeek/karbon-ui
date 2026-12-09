@@ -299,9 +299,7 @@ impl UiRuntime {
             self.pan_after_layout(now);
             // Plages défilables changées : signalées après la disposition, comme un
             // `ResizeObserver` (la reconstruction qu'elles demandent vient à l'image suivante).
-            for message in scroll_ranges {
-                self.send(message);
-            }
+            self.send_all(scroll_ranges);
             // Défilement posé après la disposition (ancrage, cible initiale, demande de
             // l'application) : le contenu `content-visibility: auto` qui arrive sous la vue
             // est rendu dans cette image, pas à la prochaine (qui peut ne pas venir).
@@ -327,6 +325,11 @@ impl UiRuntime {
                     self.invalidation.virtual_lists,
                 ) = super::painting::fixed_paths(root);
             }
+            // Grilles fenêtrées : la plage à construire autour de la vue, à chaque image.
+            let virtual_lists = self.invalidation.virtual_lists;
+            let window_requests = virtual_lists.then(|| {
+                layout::virtual_items::requests(root, &mut self.components.scrolls.windows)
+            });
             // Arbre changé (vue reconstruite, lignes matérialisées) : compteurs et styles
             // d'état relevés de nouveau ; une image de défilement ne parcourt pas l'arbre.
             if refreshed || rebuilt || self.invalidation.stats.layouts != layouts {
@@ -351,6 +354,7 @@ impl UiRuntime {
             }
             self.interaction.release_pending |= outcome.release;
             self.refresh_hover();
+            self.send_all(window_requests.unwrap_or_default());
         }
         if self.motions.has_ghosts() {
             self.motions.tick(now);

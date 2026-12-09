@@ -26,6 +26,23 @@ pub(super) fn place(
         heights[r] = heights[r].max(desired.height);
     }
     super::tracks::rows(node, &mut heights, Some(size.height), row_gap);
+    // Grille fenêtrée : les rangées construites sous la place réservée au-dessus.
+    let reserved = match node.virtual_items.as_deref_mut() {
+        Some(v) => {
+            let cell = widths.first().copied().unwrap_or(0.);
+            let (top, _, stride) =
+                super::virtual_items::reserve(v, columns, &heights, row_gap, cell);
+            (v.columns, v.stride, v.top) = (columns, stride, top);
+            top
+        }
+        None => 0.,
+    };
+    let area = RectF::new(
+        area.left,
+        area.top + reserved,
+        width(area),
+        (height(area) - reserved).max(0.),
+    );
     // justify-content : place les colonnes quand leurs pistes laissent de la place
     // (pistes fixes plus étroites que la grille ; sans effet avec une piste `fr`).
     let used = widths.iter().sum::<f32>() + column_gap * widths.len().saturating_sub(1) as f32;
@@ -40,7 +57,8 @@ pub(super) fn place(
     };
     // Lignes implicites d'une grille de hauteur définie : étirées à parts égales
     // (`align-content: normal`), comme les pistes `auto` d'un navigateur.
-    if node.rules.as_ref().is_none_or(|r| r.rows.is_none())
+    if node.virtual_items.is_none()
+        && node.rules.as_ref().is_none_or(|r| r.rows.is_none())
         && matches!(
             node.style.height,
             Length::Px(_) | Length::Percent(_) | Length::Computed(_)
@@ -349,7 +367,9 @@ pub(super) fn placements(
             None => return Err(invalid("grid too large")),
         }
     }
-    let mut cursor = (0usize, 0usize);
+    // Grille fenêtrée : le premier enfant prend la colonne de son élément.
+    let lead = node.virtual_items.as_deref().map_or(0, |v| v.lead(columns));
+    let mut cursor = (0usize, lead);
     for (s, slot) in flow.iter().zip(&mut placed) {
         if slot.is_some() {
             continue;

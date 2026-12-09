@@ -131,6 +131,7 @@ impl Generator {
             Kind::Split => self.split(e),
             Kind::Popover => self.popover(e),
             Kind::VirtualList => self.virtual_list(e),
+            Kind::VirtualGrid => self.container(e, None),
             Kind::Svg => self.svg(e),
             Kind::Slot => Err(e
                 .loc
@@ -263,6 +264,9 @@ impl Generator {
             let handler = self.message(a)?;
             post += &format!("__ui_el=__ui_el.on_scroll({handler});");
         }
+        if kind == Kind::VirtualGrid {
+            post += &self.virtual_items(e)?;
+        }
         if let Some(a) = e.attr("onscrollrange") {
             let handler = self.message(a)?;
             post += &format!("__ui_el=__ui_el.on_scroll_range({handler});");
@@ -289,6 +293,33 @@ impl Generator {
         }
         Ok(format!(
             "{{let __ui_id={id};{before}#[allow(unused_mut)] let __ui_node={constructor};{props}#[allow(unused_mut)] let mut __ui_el=__ui_node.build();{post}__ui_el}}"
+        ))
+    }
+    /// `<k-virtual-grid count={…} start={…} onrange={…}>` : la fenêtre de la grille.
+    fn virtual_items(&mut self, e: &Element) -> Result<String> {
+        let mut value = |name: &str| {
+            match e.attr(name) {
+            Some(Attr {
+                value: Value::Expr(t),
+                ..
+            }) => Ok(self.out.value(t)),
+            _ => Err(e.loc.error(format!(
+                "<k-virtual-grid> needs {name}={{…}}: count={{items.len()}} start={{range.start}} onrange={{|r| Msg::Range(r)}}"
+            ))),
+        }
+        };
+        let count = value("count")?;
+        let start = value("start")?;
+        let handler = match e.attr("onrange") {
+            Some(a) => self.message(a)?,
+            None => {
+                return Err(e
+                    .loc
+                    .error("<k-virtual-grid> needs onrange={|r| Msg::Range(r)} to learn the items to build"));
+            }
+        };
+        Ok(format!(
+            "__ui_el=__ui_el.virtual_items(({count}) as usize,({start}) as usize,{handler});"
         ))
     }
     fn property(&mut self, name: &str, value: String, loc: Loc) -> Result<String> {

@@ -127,7 +127,29 @@ reliés par `.` ou `::`, `static` et `const` compris) est parcouru **par
 référence**, comme en Svelte ; une autre expression (appel, indexation, `0..n`,
 `xs.iter().rev()`) est consommée.
 `{#each}` construit tous ses éléments : pour des milliers de lignes, utiliser
-`<k-virtual-list>`.
+`<k-virtual-list>`, ou `<k-virtual-grid>` pour une grille de cartes.
+
+`<k-virtual-grid count={…} start={…} onrange={…}>` est une grille ordinaire
+(`class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-5"`) dont
+l'application ne construit qu'une plage : `count` éléments en tout, les enfants
+étant ceux à partir de `start`. La grille calcule ses colonnes, place chaque
+enfant à la colonne de son élément, réserve la place des rangées non construites
+(à la hauteur moyenne de celles construites, la barre de défilement couvre toute
+la liste) et envoie à `onrange` la plage à construire quand la vue approche d'un
+bord : environ une vue au-dessus et au-dessous, en rangées entières.
+L'application garde cette plage et ne construit que ces éléments ; l'ancrage du
+défilement garde la carte regardée en place. Les cartes peuvent avoir des
+hauteurs différentes ; la grille peut être n'importe où dans la zone qui défile.
+
+```html
+<div class="overflow-y-auto">
+    <k-virtual-grid count={albums.len()} start={self.range.start}
+                    onrange={|r| Msg::Range(r)}
+                    class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-5">
+        {#each albums[self.range.clone()] as album (album.id)}<Card album={album} />{/each}
+    </k-virtual-grid>
+</div>
+```
 
 `{@const motif = valeur}` nomme une valeur, comme en Svelte : elle est calculée
 une fois et visible de la directive jusqu'à la fin de la liste qui la contient
@@ -169,6 +191,7 @@ Les balises en minuscules sont du HTML et correspondent aux composants natifs.
 | `k-split` | Deux panneaux redimensionnables : `axis`, `fraction`, `min-first`, `min-second`, `resizable` |
 | `k-popover` | Popover ancré : `anchor="id"`, `aria-label`, `onclose`, `menu`, `listbox`, `placement="bottom-end"`, `offset="8"`, `match-width` ([menus](html-syntax.md#11-menus-listes-de-choix-et-infobulles)) |
 | `k-virtual-list` | Liste virtualisée : `items={collection possédée}`, `item="nom"`, `row-height`, un gabarit de ligne enfant |
+| `k-virtual-grid` | Grille fenêtrée : `count`, `start`, `onrange={\|r\| Msg::Range(r)}`, enfants = la plage construite ([détails](#blocs)) |
 | `svg` (`path`, `circle`, `ellipse`, `rect`, `line`, `polyline`, `polygon`, `g`) | Dessin vectoriel compilé, `currentColor` = couleur CSS ; `src="icone.svg"` ([détails](html-syntax.md#10-svg-en-ligne)) |
 | `Card`, `widgets::Card` | Composant Rust (`impl Component`) |
 

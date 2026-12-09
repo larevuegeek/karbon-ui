@@ -86,6 +86,8 @@ pub(super) struct ScrollState {
     pub(super) into_view: FastSet<ElementId>,
     /// Plage (vue, étendue) de chaque conteneur `on_scroll_range` signalée à l'application.
     pub(super) ranges: HashMap<ElementId, (f32, f32)>,
+    /// Dernière plage demandée par chaque grille fenêtrée, pas encore appliquée.
+    pub(super) windows: HashMap<ElementId, std::ops::Range<usize>>,
 }
 /// Ligne active de chaque liste virtuelle.
 #[derive(Default)]

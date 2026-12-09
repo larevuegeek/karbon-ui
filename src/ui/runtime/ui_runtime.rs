@@ -231,6 +231,13 @@ impl UiRuntime {
         rebuild
     }
 
+    /// Livrer des messages dans l'ordre.
+    pub(super) fn send_all(&mut self, messages: Vec<Message>) {
+        for message in messages {
+            self.send(message);
+        }
+    }
+
     /// Force a view rebuild, relayout and repaint on the next [`prepare`](Self::prepare).
     pub fn invalidate(&mut self) {
         self.invalidation.all();

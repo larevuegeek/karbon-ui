@@ -305,6 +305,10 @@ pub fn validate(root: &Element) -> crate::Result<()> {
         }
         if let Layout::Grid { columns } = node.layout {
             placements(node, columns)?;
+        } else if node.virtual_items.is_some() {
+            return Err(invalid(
+                "a virtual grid (<k-virtual-grid>) needs a grid layout: class=\"grid …\"",
+            ));
         }
         for child in &node.children {
             walk(child, ids, depth + 1)?;

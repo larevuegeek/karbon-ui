@@ -23,6 +23,8 @@ pub enum Kind {
     Split,
     Popover,
     VirtualList,
+    /// `<k-virtual-grid>` : grille dont l'application construit la plage demandée.
+    VirtualGrid,
     Svg,
     Slot,
     Component,
@@ -79,6 +81,7 @@ pub fn kind(name: &str) -> Result<Kind, String> {
         "k-split" => Kind::Split,
         "k-popover" => Kind::Popover,
         "k-virtual-list" => Kind::VirtualList,
+        "k-virtual-grid" => Kind::VirtualGrid,
         "svg" => Kind::Svg,
         "slot" => Kind::Slot,
         _ if UNSUPPORTED.contains(&name) => {
@@ -121,6 +124,7 @@ fn all_tags() -> Vec<&'static str> {
         "k-split",
         "k-popover",
         "k-virtual-list",
+        "k-virtual-grid",
         "svg",
         "slot",
     ]);
@@ -224,6 +228,7 @@ pub fn events(kind: Kind, input: Option<&str>) -> Vec<&'static str> {
         (Kind::Select, _) => vec!["onchange"],
         (Kind::Dialog | Kind::Popover, _) => vec!["onclose"],
         (Kind::Button, _) => vec!["onclick"],
+        (Kind::VirtualGrid, _) => vec!["onclick", "onrange"],
         (Kind::Container(Some("Group")), _) => vec!["onclick", "onsubmit"],
         _ => vec!["onclick"],
     };
@@ -258,6 +263,7 @@ pub const EVENTS: &[&str] = &[
     "onfocus",
     "ondblclick",
     "onpan",
+    "onrange",
 ];
 /// Attributs communs acceptés sur tout élément bloc.
 pub const COMMON: &[&str] = &[

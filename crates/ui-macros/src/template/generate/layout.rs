@@ -61,10 +61,17 @@ impl Generator {
             .then(|| format!("{R}::ui::template::blockifies(&[{}])", displays.join(","))))
     }
     pub(super) fn container(&mut self, e: &Element, role: Option<&'static str>) -> Result<String> {
-        let kind = Kind::Container(role);
+        let grid = e.name == "k-virtual-grid";
+        let kind = if grid {
+            Kind::VirtualGrid
+        } else {
+            Kind::Container(role)
+        };
         // Bouton à contenu riche : `disabled` désactive sa zone cliquable.
         let extra: &[&str] = if e.name == "button" {
             &["disabled", "memo"]
+        } else if grid {
+            &["count", "start", "memo"]
         } else {
             &["memo"]
         };

@@ -1,5 +1,14 @@
 # Changements
 
+## 0.3.43
+
+- **Grille fenêtrée `<k-virtual-grid>`** (`Element::virtual_items`) : une grille de
+  cartes de hauteurs libres dont l'application ne construit que la plage demandée.
+  La grille calcule ses colonnes (`repeat(auto-fill, …)` compris), place chaque carte
+  à la colonne de son élément, réserve la place des rangées non construites (la barre
+  de défilement couvre toute la liste) et envoie à `onrange` la plage qui entoure la
+  vue, en rangées entières. Plus de fenêtre glissante à écrire côté application.
+
 ## 0.3.42
 
 - **`Application::interface_zoom` dans les aperçus** : l'export hors écran (`--export`,

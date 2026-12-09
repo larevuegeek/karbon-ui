@@ -33,6 +33,8 @@ pub struct Element {
     pub(crate) scroll_offset: f32,
     // État rare sur le tas : ne pas grossir chaque Text/Button avec celui d'une liste.
     pub(crate) virtual_list: Option<Box<crate::ui::virtual_list::VirtualList>>,
+    /// Grille fenêtrée ([`Element::virtual_items`]).
+    pub(crate) virtual_items: Option<Box<crate::ui::virtual_items::VirtualItems>>,
     pub(crate) context_menu: Option<Box<Handler<crate::ui::popover::ContextMenuRequest>>>,
     pub(crate) on_scroll: Option<Box<Handler<crate::ui::scroll::ScrollMetrics>>>,
     /// `onscrollrange` : plage défilable changée ([`Element::on_scroll_range`]).

@@ -50,6 +50,8 @@ pub use core::{element, theme};
 pub use layout::virtual_list;
 // La grille de vignettes virtualisée, rangée avec la liste.
 pub use layout::virtual_grid;
+// La grille fenêtrée (`<k-virtual-grid>`) : l'application construit la plage demandée.
+pub use layout::virtual_items;
 // Chemin utilisé par le code généré par ui-macros.
 pub use overlays::{modal, popover};
 // Chemin utilisé par le code généré par ui-macros.
