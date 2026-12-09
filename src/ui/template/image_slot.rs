@@ -63,6 +63,10 @@ impl ImageSlot {
         self.0.revision.fetch_add(1, Ordering::Relaxed);
         ARRIVALS.fetch_add(1, Ordering::Relaxed);
     }
+    /// `true` si un autre clone existe (la vue montre encore cette source).
+    pub(crate) fn shared(&self) -> bool {
+        Arc::strong_count(&self.0) > 1
+    }
     /// The current image, if any.
     pub fn image(&self) -> Option<Arc<Image>> {
         self.0

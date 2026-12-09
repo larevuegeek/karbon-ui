@@ -11,6 +11,7 @@
 //! | `graphics/` | renderer Direct2D/DirectWrite : texte, formes, effets, chaîne d'échange |
 //! | `fonts.rs` | collection DirectWrite des polices embarquées |
 //! | `imaging.rs` | décodage d'images et export PNG par GDI+ |
+//! | `wic.rs` | miniatures des images chargées en fond, par WIC |
 //! | `offscreen.rs` | services hors écran (`Offscreen`) et compteurs du processus |
 //! | `ffi.rs` | types et conversions Win32 partagés, appartement COM |
 //! | `tests/` | tests du backend sur des fenêtres cachées |
@@ -31,5 +32,6 @@ pub(crate) mod secrets;
 pub(crate) mod shared_surface;
 #[cfg(test)]
 mod tests;
+mod wic;
 mod window;
 pub(crate) use backend::*;

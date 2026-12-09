@@ -94,9 +94,7 @@ impl ImageDecoder for BackgroundDecoder {
         }
         let info = inspect_image(bytes)?;
         options.check_dimensions(info.width, info.height)?;
-        let _apartment = super::ffi::ComApartment::initialize()?;
-        let engine = DrawingEngine::initialize()?;
-        engine.thumbnail(bytes, options)
+        super::wic::thumbnail(bytes, options)
     }
 }
 impl crate::application::Resources for DrawingEngine {

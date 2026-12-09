@@ -64,6 +64,17 @@ impl Task {
             kind: TaskKind::Work(Box::new(move |cancel| Box::new(work(cancel)))),
         }
     }
+    /// Exécute le travail sur ce thread (tests du chargeur d'images).
+    #[cfg(test)]
+    pub(crate) fn run_now(self) -> TaskResult {
+        let TaskKind::Work(work) = self.kind else {
+            panic!("abonnement, pas un travail");
+        };
+        TaskResult {
+            id: self.id,
+            value: Ok(work(CancellationToken::new())),
+        }
+    }
     /// Abonnement d'une boîte aux lettres : la fenêtre lui remet de quoi la réveiller.
     pub(crate) fn listen(id: TaskId, listener: Arc<dyn super::inbox::Listener>) -> Self {
         Self {

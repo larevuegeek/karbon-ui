@@ -1,5 +1,24 @@
 # Changements
 
+## 0.3.45
+
+- **Images chargées en fond plus rapides sous Windows** : le décodeur de fond
+  (`Resources::image_decoder`, donc `ImageLoader`) passe de GDI+ à WIC. GDI+ ne
+  décodait qu'une image à la fois quel que soit le nombre de threads ; WIC les décode en
+  parallèle. Pochettes de 500 px réduites à 448 : 0,6 ms au lieu de 4,7 par image sur
+  4 threads, de quoi suivre un défilement rapide. Pixels en BGRA prémultiplié comme
+  avant, réduction bicubique ; le décodage sur le thread de l'interface reste en GDI+.
+- **`ImageLoader` suit le défilement** : à chaque tour, la plus ancienne demande puis
+  celles du dernier tour de vue passent d'abord (rien n'attend indéfiniment), et celles dont la vue ne montre plus la source (carte sortie de
+  la plage bâtie) sont oubliées. Avant, un défilement rapide empilait des centaines de
+  demandes servies dans l'ordre : les pochettes visibles attendaient celles déjà
+  dépassées. Une file de tâches pleine (`TaskError::QueueFull`) remet la demande en
+  attente au lieu de la tenir pour une image cassée.
+- **Une image encore affichée n'est plus redécodée** : sortie du cache par d'autres,
+  elle y revient telle quelle (même `Arc`, donc même identité pour `memo={…}`) tant
+  qu'une source la montre. Une zone reconstruite pendant un défilement (barre latérale)
+  ne repasse plus par l'image d'attente.
+
 ## 0.3.44
 
 - **Boutons de côté de la souris** : `KeyCode::BrowserBack` et `KeyCode::BrowserForward`

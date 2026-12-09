@@ -123,3 +123,84 @@ fn a_loader_without_decoder_shows_its_placeholder() {
     assert!(images.take_commands().is_empty());
     assert!(images.load("").image().is_some());
 }
+
+const NINE: &str = "data:image/png;base64,AAECAwQFBgcI";
+
+/// Exécute ces tâches du chargeur sur ce thread et lui livre leurs résultats.
+fn run(images: &ImageLoader, commands: Vec<crate::task::TaskCommand>) {
+    for command in commands {
+        if let crate::task::TaskCommand::Spawn(task) = command {
+            images.completed(task.run_now());
+        }
+    }
+}
+
+const TWELVE: &str = "data:image/png;base64,AAECAwQFBgcICQoL";
+const FIFTEEN: &str = "data:image/png;base64,AAECAwQFBgcICQoLDA0O";
+
+#[test]
+fn the_oldest_then_the_latest_requests_go_first_and_hidden_sources_are_forgotten() {
+    let images = ImageLoader::new(Some(Arc::new(Fake))).max_in_flight(2);
+    let _busy = (images.load(THREE), images.load(SIX));
+    let first = images.take_commands();
+    // Deux places, occupées : NINE et TWELVE attendent, puis la vue défile (FIFTEEN).
+    let _nine = images.load(NINE);
+    let twelve = images.load(TWELVE);
+    assert!(images.take_commands().is_empty());
+    let _fifteen = images.load(FIFTEEN);
+    run(&images, first);
+    // La plus ancienne (NINE), puis celle du dernier tour (FIFTEEN) ; TWELVE attend.
+    let next = images.take_commands();
+    run(&images, next);
+    let peeked: Vec<bool> = [NINE, TWELVE, FIFTEEN]
+        .map(|s| images.peek(s).is_some())
+        .into();
+    assert_eq!(peeked, [true, false, true]);
+    // La carte de TWELVE sort de la vue : sa demande est oubliée.
+    drop(twelve);
+    assert!(images.take_commands().is_empty());
+}
+
+#[test]
+fn a_full_task_queue_keeps_the_request_waiting() {
+    let images = ImageLoader::new(Some(Arc::new(Fake)));
+    let slot = images.load(THREE);
+    let mut commands = images.take_commands();
+    let Some(crate::task::TaskCommand::Spawn(task)) = commands.pop() else {
+        panic!("tâche attendue");
+    };
+    let full = crate::task::TaskResult::failure(task.id, crate::task::TaskError::QueueFull);
+    assert!(!images.completed(full));
+    // Pas une image cassée : redemandée, puis livrée à la source.
+    let again = images.take_commands();
+    assert_eq!(again.len(), 1);
+    run(&images, again);
+    assert_eq!(slot.image().unwrap().width, 3);
+}
+
+#[test]
+fn an_image_still_shown_survives_eviction_without_a_new_decode() {
+    // Budget d'une seule image 3 × 3 : la seconde chasse la première du cache.
+    let images = ImageLoader::new(Some(Arc::new(Fake))).budget(36);
+    let three = images.load(THREE);
+    let six = images.load(SIX);
+    let commands = images.take_commands();
+    run(&images, commands);
+    let shown = three.image().unwrap();
+    // THREE, toujours affichée, revient telle quelle : même image, rien à décoder.
+    let again = images.peek(THREE).unwrap();
+    assert!(Arc::ptr_eq(&again, &shown));
+    assert!(
+        images
+            .load(THREE)
+            .image()
+            .is_some_and(|i| Arc::ptr_eq(&i, &shown))
+    );
+    assert!(images.take_commands().is_empty());
+    // Plus affichée nulle part, puis chassée par NINE : elle est vraiment perdue.
+    drop((three, shown, again, six));
+    let _nine = images.load(NINE);
+    let commands = images.take_commands();
+    run(&images, commands);
+    assert!(images.peek(THREE).is_none());
+}

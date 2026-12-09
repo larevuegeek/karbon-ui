@@ -8,11 +8,14 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 /// Identifiants des tâches du chargeur : bit de poids fort posé, hors de ceux de
 /// l'application.
 const TASK_BIT: u64 = 1 << 63;
+
+/// Taille de `alive` en dessous de laquelle on ne le nettoie pas.
+const ALIVE_MIN: usize = 1024;
 
 /// Source et plus grand côté décodé.
 type Key = (String, u32);
@@ -53,8 +56,16 @@ struct Inner {
     edge: Cell<u32>,
     max_in_flight: Cell<usize>,
     cache: RefCell<ImageCache<Key>>,
-    /// Demandes de la vue absentes du cache, dans l'ordre.
-    wanted: RefCell<VecDeque<Key>>,
+    /// Images décodées, sorties du cache ou non : une image encore affichée y est
+    /// retrouvée sans être redécodée.
+    alive: RefCell<HashMap<Key, Weak<Image>>>,
+    /// Taille de `alive` au-delà de laquelle ses images disparues sont oubliées.
+    alive_limit: Cell<usize>,
+    /// Demandes de la vue absentes du cache, avec le tour de leur dernière demande ;
+    /// le dernier tour est servi d'abord, dans l'ordre.
+    wanted: RefCell<VecDeque<(Key, u64)>>,
+    /// Tour de demandes en cours : il change à chaque `take_commands`.
+    round: Cell<u64>,
     /// Chargements en vol, par tâche.
     in_flight: RefCell<HashMap<TaskId, Key>>,
     /// Demandes en vol ou en attente, pour ne pas les répéter.
@@ -80,7 +91,10 @@ impl ImageLoader {
             edge: Cell::new(448),
             max_in_flight: Cell::new(12),
             cache: RefCell::new(ImageCache::new(128 << 20)),
+            alive: RefCell::new(HashMap::new()),
+            alive_limit: Cell::new(ALIVE_MIN),
             wanted: RefCell::new(VecDeque::new()),
+            round: Cell::new(1),
             in_flight: RefCell::new(HashMap::new()),
             pending: RefCell::new(HashSet::new()),
             failed: RefCell::new(HashSet::new()),
@@ -163,7 +177,7 @@ impl ImageLoader {
     }
     /// [`peek`](Self::peek) for images decoded to at most `edge` pixels.
     pub fn peek_sized(&self, source: &str, edge: u32) -> Option<Arc<Image>> {
-        self.0.cache.borrow_mut().get(&(source.to_string(), edge))
+        self.cached(&(source.to_string(), edge))
     }
     /// Requests these sources ahead of the view (data just arrived, next page…).
     pub fn preload<'a>(&self, sources: impl IntoIterator<Item = &'a str>) {
@@ -185,16 +199,29 @@ impl ImageLoader {
         if key.0.is_empty() {
             return None;
         }
-        if let Some(image) = self.0.cache.borrow_mut().get(key) {
+        if let Some(image) = self.cached(key) {
             return Some(image);
         }
         if !self.0.failed.borrow().contains(key) && !self.0.pending.borrow().contains(key) {
+            // Redemandée : passe derrière, avec le tour en cours (servi en premier).
             let mut wanted = self.0.wanted.borrow_mut();
-            if !wanted.contains(key) {
-                wanted.push_back(key.clone());
+            if let Some(at) = wanted.iter().position(|(k, _)| k == key) {
+                wanted.remove(at);
             }
+            wanted.push_back((key.clone(), self.0.round.get()));
         }
         None
+    }
+
+    /// Image du cache, ou image sortie du cache mais encore affichée (remise en cache :
+    /// même identité, pas de nouveau décodage).
+    fn cached(&self, key: &Key) -> Option<Arc<Image>> {
+        if let Some(image) = self.0.cache.borrow_mut().get(key) {
+            return Some(image);
+        }
+        let image = self.0.alive.borrow().get(key)?.upgrade()?;
+        let _ = self.0.cache.borrow_mut().insert(key.clone(), image.clone());
+        Some(image)
     }
 
     /// Tâches des demandes notées depuis le dernier tour, dans la limite des chargements
@@ -207,8 +234,19 @@ impl ImageLoader {
         };
         let resolve = self.0.resolve.borrow().clone();
         let max = self.0.max_in_flight.get();
+        self.forget_hidden();
+        self.forget_dropped();
+        self.0.round.set(self.0.round.get() + 1);
+        // La plus ancienne d'abord, puis le dernier tour : rien n'attend indéfiniment
+        // derrière un défilement qui ne s'arrête pas.
+        let mut oldest = true;
         while self.0.in_flight.borrow().len() < max {
-            let Some(key) = self.0.wanted.borrow_mut().pop_front() else {
+            let next = if std::mem::take(&mut oldest) {
+                self.0.wanted.borrow_mut().pop_front().map(|(key, _)| key)
+            } else {
+                Self::next_wanted(&mut self.0.wanted.borrow_mut())
+            };
+            let Some(key) = next else {
                 break;
             };
             if !self.0.pending.borrow_mut().insert(key.clone()) {
@@ -226,6 +264,37 @@ impl ImageLoader {
         }
         commands
     }
+    /// Première demande du dernier tour (la fin de la file), sinon du tour d'avant…
+    fn next_wanted(wanted: &mut VecDeque<(Key, u64)>) -> Option<Key> {
+        let round = wanted.back()?.1;
+        let first = wanted
+            .iter()
+            .rposition(|(_, r)| *r != round)
+            .map_or(0, |at| at + 1);
+        wanted.remove(first).map(|(key, _)| key)
+    }
+    /// Oublie les demandes dont la vue ne montre plus la source (carte sortie de la plage
+    /// bâtie) : elles passeraient avant celles d'une vue qui a défilé.
+    fn forget_hidden(&self) {
+        let mut slots = self.0.slots.borrow_mut();
+        let rebuild_on = self.0.rebuild_on.borrow();
+        self.0.wanted.borrow_mut().retain(|(key, _)| {
+            let hidden =
+                slots.get(key).is_some_and(|slot| !slot.shared()) && !rebuild_on.contains(key);
+            if hidden {
+                slots.remove(key);
+            }
+            !hidden
+        });
+    }
+    /// Oublie les images disparues de `alive` quand il a doublé depuis le dernier passage.
+    fn forget_dropped(&self) {
+        let mut alive = self.0.alive.borrow_mut();
+        if alive.len() > self.0.alive_limit.get() {
+            alive.retain(|_, image| image.strong_count() > 0);
+            self.0.alive_limit.set((alive.len() * 2).max(ALIVE_MIN));
+        }
+    }
     /// `true` si cette tâche est un chargement du chargeur.
     pub(crate) fn owns(&self, id: TaskId) -> bool {
         id.0 & TASK_BIT != 0 && self.0.in_flight.borrow().contains_key(&id)
@@ -240,6 +309,17 @@ impl ImageLoader {
         let slot = self.0.slots.borrow_mut().remove(&key);
         let rebuild = self.0.rebuild_on.borrow_mut().remove(&key);
         let image = match result.into_value::<Loaded>() {
+            // File des tâches pleine : la demande attend une place, elle n'est pas cassée.
+            Err(crate::task::TaskError::QueueFull) => {
+                if let Some(slot) = slot {
+                    self.0.slots.borrow_mut().insert(key.clone(), slot);
+                }
+                if rebuild {
+                    self.0.rebuild_on.borrow_mut().insert(key.clone());
+                }
+                self.0.wanted.borrow_mut().push_front((key, 0));
+                return false;
+            }
             Ok(Loaded(Ok(image))) => image,
             // Fichier illisible, décodage refusé ou tâche perdue : la source garde son
             // image d'attente et n'est plus demandée, comme une image cassée.
@@ -251,6 +331,10 @@ impl ImageLoader {
         if let Some(slot) = slot {
             slot.set(image.clone());
         }
+        self.0
+            .alive
+            .borrow_mut()
+            .insert(key.clone(), Arc::downgrade(&image));
         if self
             .0
             .cache
@@ -271,7 +355,7 @@ impl ImageLoader {
         let mut pending = self.0.pending.borrow_mut();
         for (_, key) in in_flight {
             pending.remove(&key);
-            wanted.push_front(key);
+            wanted.push_front((key, 0));
         }
     }
 }
