@@ -1,5 +1,12 @@
 # Changements
 
+## 0.3.46
+
+- **Tab dans une liste de suggestions** (`combobox`) : la touche passe d'abord par le
+  `onkeydown` du champ. Si l'`update` de l'application renvoie `true`, Tab est au champ :
+  la liste reste et le focus ne bouge pas (édition en tableur : valider, passer à la
+  ligne suivante). Sinon, rien ne change : la liste se ferme et le focus avance.
+
 ## 0.3.45
 
 - **Images chargées en fond plus rapides sous Windows** : le décodeur de fond

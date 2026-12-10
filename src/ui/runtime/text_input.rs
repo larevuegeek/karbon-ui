@@ -17,6 +17,18 @@ impl UiRuntime {
         self.input_snapshot(self.interaction.focused?)
     }
 
+    /// Message `onkeydown` du champ qui a le focus pour `key`, s'il en a un.
+    pub(super) fn focused_key(&self, key: Key) -> Option<crate::application::Message> {
+        let input = self
+            .root
+            .as_ref()?
+            .find(self.interaction.focused?)?
+            .widget
+            .as_ref()?
+            .text_input()?;
+        Some(input.on_key.as_ref()?.emit(key))
+    }
+
     /// Rangées du menu contextuel intégré d'un champ, s'il est ouvert : rectangle et
     /// disponibilité de chaque entrée (couper, copier, coller, tout sélectionner).
     #[cfg(test)]

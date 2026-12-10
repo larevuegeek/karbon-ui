@@ -43,7 +43,9 @@ pub enum PopoverKind {
     /// `on_key` drives the highlighted option); the page stays interactive. A click
     /// on an option chooses it and closes the list; Escape, Tab, a click outside the
     /// list and its anchor, the wheel outside the list or the window losing the focus
-    /// close it. Its anchor is the text field.
+    /// close it. Tab goes to the field's `on_key` first: when the application's
+    /// `update` returns `true` for it, the key is the field's (the list stays, the focus
+    /// does not move). Its anchor is the text field.
     Combobox,
 }
 impl PopoverKind {

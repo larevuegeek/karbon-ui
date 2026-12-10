@@ -257,6 +257,16 @@ impl UiRuntime {
             } = event
                 && !self.focused_input().is_some_and(|i| i.composing)
             {
+                // Liste de suggestions : le champ reçoit Tab (`onkeydown`) ; s'il en fait
+                // quelque chose, la touche est à lui (ni fermeture, ni focus suivant).
+                let message = popover::is_combobox(popup)
+                    .then(|| self.focused_key(Key::Tab))
+                    .flatten();
+                if message.is_some_and(|m| self.send(m)) {
+                    result.handled = true;
+                    result.repaint = self.invalidation.pending();
+                    return result;
+                }
                 if !repeat && self.dismiss_popover() {
                     self.interaction.pending_tab = Some(shift);
                 }
