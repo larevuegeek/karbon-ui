@@ -583,8 +583,10 @@ référence).
 - `vulkan/surface.rs` : surface `VK_KHR_wayland_surface` de la `wl_surface` et chaîne
   d’échange BGRA 8 bits à la taille en pixels (échelle fractionnaire : destination du
   viewport posée par la fenêtre), refaite quand la taille change ou que la chaîne est
-  périmée ; mode « mailbox » s’il existe (sinon « fifo ») : le rythme vient du rappel de
-  trame de la fenêtre, une fenêtre cachée n’envoie rien et rien ne bloque. Sémaphore
+  périmée ; l’ancienne chaîne est mise à l’écart avec ses sémaphores de fin de rendu et
+  détruite quelques images plus tard. Mode « fifo » (« mailbox » est soupçonné d’un
+  plantage du pilote Intel de Mesa, RustMusic #98) : le rythme vient du rappel de trame
+  de la fenêtre, une fenêtre cachée n’envoie rien et rien ne bloque. Sémaphore
   d’acquisition attendu par la soumission, sémaphore de fin de rendu par image de la
   chaîne attendu par la présentation.
 - `vulkan/present.rs` : traduction (renderer Cairo de la fenêtre emprunté pour le texte et

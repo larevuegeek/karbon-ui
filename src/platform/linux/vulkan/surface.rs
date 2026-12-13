@@ -4,10 +4,11 @@
 //! fractionnaire comprise : la destination du viewport est posée par la fenêtre), refaite
 //! quand cette taille change ou que la chaîne est périmée.
 //!
-//! Rythme : sous Wayland, la fenêtre n'envoie une image qu'après le rappel de trame de la
-//! précédente (aucune image pour une fenêtre cachée) ; le mode « mailbox » ne bloque donc
-//! jamais, et à défaut « fifo » (toujours disponible) ne bloque pas davantage. X11 n'a pas
-//! de rappel de trame : « fifo » y cale les images sur le balayage de l'écran.
+//! Rythme : « fifo » partout. Sous Wayland, la fenêtre n'envoie une image qu'après le rappel
+//! de trame de la précédente (aucune image pour une fenêtre cachée) : « fifo » n'y bloque
+//! pas. « mailbox », chemin moins éprouvé de Mesa, est soupçonné d'un plantage du pilote
+//! Intel quand une fenêtre passe devant (RustMusic #98). X11 n'a pas de rappel de trame : « fifo » y cale les images sur le
+//! balayage de l'écran.
 //! Synchronisation : un sémaphore d'acquisition attendu par la soumission (le travail de
 //! l'image précédente est terminé avant la suivante), et un sémaphore de fin de rendu par
 //! image de la chaîne, attendu par la présentation (libre dès que l'image est de nouveau
@@ -23,6 +24,16 @@ use std::{ffi::c_void, rc::Rc};
 /// Attente au plus d'une image libre de la chaîne : au-delà, l'image est reprise plus
 /// tard.
 const ACQUIRE_TIMEOUT: u64 = 50_000_000;
+/// Images présentées après lesquelles une chaîne remplacée est détruite.
+const RETIRE_AFTER: usize = 8;
+
+/// Chaîne remplacée et ses sémaphores de fin de rendu, gardés le temps que leurs
+/// présentations passent (Vulkan ne dit pas quand sans `VK_EXT_swapchain_maintenance1`).
+struct Retired {
+    swapchain: u64,
+    rendered: Vec<u64>,
+    frames: usize,
+}
 
 fn unsupported(reason: &'static str) -> crate::Error {
     crate::Error::Unsupported { reason }
@@ -52,6 +63,7 @@ pub(in crate::platform::linux) struct Surface {
     mode: i32,
     /// La chaîne ne correspond plus à la surface : refaite avant l'image suivante.
     stale: bool,
+    retired: Vec<Retired>,
     gpu: Rc<Gpu>,
 }
 impl Surface {
@@ -81,6 +93,7 @@ impl Surface {
             alpha: 0,
             mode: VK_PRESENT_MODE_FIFO_KHR,
             stale: true,
+            retired: Vec::new(),
             gpu: Rc::clone(gpu),
         };
         // SAFETY : connexion et fenêtre natives vivantes plus longtemps que la surface
@@ -152,14 +165,6 @@ impl Surface {
             {
                 return Err(unsupported("no BGRA8 surface format"));
             }
-            let modes = super::device::list(|n, p| {
-                (fns.vkGetPhysicalDeviceSurfacePresentModesKHR)(gpu.physical, this.raw, n, p)
-            });
-            if matches!(native, Native::Wayland { .. })
-                && modes.contains(&VK_PRESENT_MODE_MAILBOX_KHR)
-            {
-                this.mode = VK_PRESENT_MODE_MAILBOX_KHR;
-            }
             let caps = this.capabilities()?;
             let supported = caps.supportedCompositeAlpha;
             this.alpha = [
@@ -215,7 +220,7 @@ impl Surface {
         Ok(caps)
     }
     /// Refait la chaîne à `size` pixels (le GPU est au repos : l'image précédente est
-    /// terminée).
+    /// terminée) ; l'ancienne est mise à l'écart avec ses sémaphores ([`Retired`]).
     fn configure(&mut self, (width, height): (usize, usize)) -> crate::Result<()> {
         let gpu = Rc::clone(&self.gpu);
         let fns = gpu.swapchain.as_ref().expect("swapchain functions");
@@ -255,7 +260,8 @@ impl Surface {
             oldSwapchain: self.swapchain,
         };
         let mut swapchain = 0;
-        // SAFETY : appareil et surface valides ; l'ancienne chaîne est retirée ensuite.
+        // SAFETY : appareil et surface valides ; l'ancienne chaîne, retirée, n'est
+        // détruite qu'après quelques présentations de la nouvelle.
         unsafe {
             check((gpu.fns.vkDeviceWaitIdle)(gpu.device), "vkDeviceWaitIdle")?;
             check(
@@ -263,7 +269,13 @@ impl Surface {
                 "vkCreateSwapchainKHR",
             )?;
             self.images.clear();
-            (fns.vkDestroySwapchainKHR)(gpu.device, self.swapchain, std::ptr::null());
+            if self.swapchain != 0 || !self.rendered.is_empty() {
+                self.retired.push(Retired {
+                    swapchain: self.swapchain,
+                    rendered: std::mem::take(&mut self.rendered),
+                    frames: 0,
+                });
+            }
             self.swapchain = swapchain;
             let raws = super::device::list(|n, p| {
                 (fns.vkGetSwapchainImagesKHR)(gpu.device, swapchain, n, p)
@@ -339,13 +351,41 @@ impl Surface {
             pResults: std::ptr::null_mut(),
         };
         // SAFETY : image acquise et soumise ; sémaphore signalé par la soumission.
-        match unsafe { (fns.vkQueuePresentKHR)(self.gpu.queue, &info) } {
+        let result = match unsafe { (fns.vkQueuePresentKHR)(self.gpu.queue, &info) } {
             VK_SUCCESS => Ok(()),
             VK_SUBOPTIMAL_KHR | VK_ERROR_OUT_OF_DATE_KHR => {
                 self.stale = true;
                 Ok(())
             }
             other => check(other, "vkQueuePresentKHR"),
+        };
+        self.age_retired();
+        result
+    }
+    /// Une image de plus présentée : les chaînes retirées depuis assez longtemps sont
+    /// détruites.
+    fn age_retired(&mut self) {
+        for retired in &mut self.retired {
+            retired.frames += 1;
+        }
+        let (old, kept) = std::mem::take(&mut self.retired)
+            .into_iter()
+            .partition(|r| r.frames > RETIRE_AFTER);
+        self.retired = kept;
+        self.destroy(old);
+    }
+    /// Détruit des chaînes retirées et leurs sémaphores.
+    fn destroy(&self, retired: Vec<Retired>) {
+        let fns = self.gpu.swapchain.as_ref().expect("swapchain functions");
+        for r in retired {
+            // SAFETY : objets possédés, plus utilisés (présentations passées ou GPU au
+            // repos), détruits une fois.
+            unsafe {
+                for semaphore in r.rendered {
+                    (self.gpu.fns.vkDestroySemaphore)(self.gpu.device, semaphore, std::ptr::null());
+                }
+                (fns.vkDestroySwapchainKHR)(self.gpu.device, r.swapchain, std::ptr::null());
+            }
         }
     }
 }
@@ -356,6 +396,10 @@ impl Drop for Surface {
         unsafe {
             (gpu.fns.vkDeviceWaitIdle)(gpu.device);
             self.images.clear();
+            let retired = std::mem::take(&mut self.retired);
+            if gpu.swapchain.is_some() {
+                self.destroy(retired);
+            }
             for &semaphore in self.rendered.iter().chain([&self.acquired]) {
                 (gpu.fns.vkDestroySemaphore)(gpu.device, semaphore, std::ptr::null());
             }

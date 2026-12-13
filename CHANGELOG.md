@@ -1,5 +1,16 @@
 # Changements
 
+## 0.3.47
+
+- **Linux/Wayland : présentation Vulkan en « fifo »** au lieu de « mailbox ». Ce chemin
+  moins éprouvé de Mesa est soupçonné d'un plantage du pilote Intel quand une autre
+  fenêtre passe devant (RustMusic #98). Le rythme ne change pas : sous Wayland, une
+  image n'est envoyée qu'après le rappel de trame de la précédente.
+- **Chaîne d'échange refaite sans risque** : l'ancienne n'est plus détruite aussitôt
+  mais mise à l'écart avec ses sémaphores de fin de rendu, puis détruite quelques images
+  plus tard (sans `VK_EXT_swapchain_maintenance1`, Vulkan ne dit pas quand ses
+  présentations sont passées). La nouvelle chaîne a des sémaphores neufs.
+
 ## 0.3.46
 
 - **Tab dans une liste de suggestions** (`combobox`) : la touche passe d'abord par le

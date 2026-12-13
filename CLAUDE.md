@@ -112,7 +112,7 @@ glslang-tools) ; étape 2 faite (traduction de toutes les scènes, copie propre 
 de `macos/metal/encode/` : texte par atlas, images, rastérisations Cairo, filtres comme
 le CPU, `backdrop-filter`, masques, texte rempli ; `--renderer=gpu --export` passe par
 Vulkan) ; étape 3 faite (fenêtres Wayland présentées par Vulkan par défaut, chaîne
-d'échange « mailbox », Cairo en repli et en mode logiciel). X11 en cours (`x11/`, XCB
+d'échange « fifo », Cairo en repli et en mode logiciel). X11 en cours (`x11/`, XCB
 chargé au lancement, socle commun `shell/` avec Wayland) : fenêtres et image (Vulkan ou
 Cairo), pointeur (XInput 2.1), clavier, curseurs, presse-papiers et méthode d'entrée
 IBus (D-Bus, `ime/`) faits, `KARBON_BACKEND=x11` pour l'essayer sous XWayland ; reste
