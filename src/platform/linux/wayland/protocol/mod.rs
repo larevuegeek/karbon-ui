@@ -6,6 +6,8 @@
 //! événements, dans l'ordre du protocole) : les numéros en dépendent, même pour les
 //! messages que le backend n'envoie pas.
 #[allow(dead_code)]
+mod activation;
+#[allow(dead_code)]
 mod core;
 #[allow(dead_code)]
 mod decoration;
@@ -21,6 +23,7 @@ mod text_input;
 mod xdg_shell;
 
 pub(super) use self::core::*;
+pub(super) use activation::*;
 pub(super) use decoration::*;
 pub(super) use foreign::*;
 pub(super) use presentation::*;

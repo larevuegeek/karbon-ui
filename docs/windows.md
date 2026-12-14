@@ -158,7 +158,7 @@ Ce que chaque plateforme honore (un changement impossible est ignoré) :
 | `AspectRatio` | oui (`WM_SIZING`) | oui | oui (`WM_NORMAL_HINTS`) | non (aucun protocole) |
 | `Topmost` | oui | oui (niveau flottant) | oui (`_NET_WM_STATE_ABOVE`) | non |
 | `Position`, `Center`, `KeepOnScreen` | oui | oui | oui (`_NET_WORKAREA`) | non : le compositeur place les fenêtres |
-| `Visible`, `Focus` | oui | oui | oui (`_NET_ACTIVE_WINDOW`) | `Visible` : oui (surface démappée puis remappée) ; `Focus` : ramène une fenêtre masquée, sans effet sur une fenêtre affichée (activation sans jeton refusée) |
+| `Visible`, `Focus` | oui | oui | oui (`_NET_ACTIVE_WINDOW`) | `Visible` : oui (masquer détruit le rôle `xdg_toplevel`, afficher le recrée sur la même surface) ; `Focus` : ramène une fenêtre masquée, active la fenêtre avec le jeton `xdg_activation` d'une seconde instance s'il y en a un |
 | `WindowState::x`, `y` | oui | oui | oui | toujours 0 |
 | `WindowState::dragging` | oui (`WM_ENTERSIZEMOVE`, poignée) | oui (poignée, redimensionnement) | non | oui (`resizing`) |
 | Poignée `data-resize-region` | oui (suivie à la main) | oui (suivie à la main) | oui (`_NET_WM_MOVERESIZE`, règles du gestionnaire) | oui (`xdg_toplevel.resize`, règles du compositeur) |
@@ -400,6 +400,49 @@ compilation ou du paquet :
   compilés et vérifiés par clippy depuis Windows, **pas encore essayés** sur un Mac ni sur
   un bureau Linux ; à faire avec l'exemple `tray_icon` (clic principal, clic secondaire,
   « Pause » qui change le texte du menu, « Quitter »).
+
+### Savoir si l'icône est affichable
+
+`window::tray_available()` dit si une icône posée sera visible : `Some(true)` sous
+Windows et macOS ; sous Linux, `Some(false)` sans gardien `StatusNotifierWatcher` (GNOME
+sans extension AppIndicator), `Some(true)` s'il en a accepté une, `None` tant que rien
+n'est connu. Une application qui masque sa fenêtre à la fermeture doit alors quitter
+vraiment, sinon elle reste en vie sans aucun moyen de revenir.
+
+Sous Wayland, masquer une fenêtre détruit son rôle (`xdg_toplevel`, `xdg_surface`,
+décoration) après avoir détaché le tampon ; GNOME ne garde donc pas d'entrée « Unknown »
+dans le dock. Afficher recrée le rôle sur la même `wl_surface` : titre, `app_id`,
+tailles limites, décoration, état agrandi, puis le cycle `configure` habituel.
+
+## Instance unique
+
+`instance::SingleInstance::claim(clé, rappel)` réserve la clé pour ce processus :
+
+```rust,ignore
+use karbon_ui::instance::{Claim, SingleInstance};
+
+let guard = match SingleInstance::claim("com.exemple.app", |args| {
+    // Thread de l'instance : relayer vers l'interface (fenêtre à montrer, commandes).
+    println!("relance avec {args:?}");
+})? {
+    Claim::Primary(guard) => guard,
+    Claim::Secondary => return Ok(()), // la première instance est prévenue
+};
+// … garder `guard` vivant ; `guard.release()` avant de relancer l'exécutable.
+```
+
+- Le second lancement transmet ses arguments (sans le nom de l'exécutable) et, sous
+  Linux, `XDG_ACTIVATION_TOKEN` ou `DESKTOP_STARTUP_ID` ; le premier le reçoit dans le
+  rappel. `WindowChange::Focus` utilise ce jeton pour `xdg_activation_v1.activate`.
+- Windows : mutex nommé `Local\karbon-…` (libéré par le système si le processus meurt)
+  et tube nommé local ; le second lancement appelle `AllowSetForegroundWindow`.
+- Linux, macOS : socket Unix `karbon-….sock` dans `XDG_RUNTIME_DIR` (sinon un dossier
+  0700 dans le dossier temporaire) ; un `flock` sérialise les lancements simultanés et
+  une socket orpheline (plantage) est remplacée.
+- La clé est libre : une application qui accepte plusieurs dossiers de données y met le
+  dossier pour avoir une instance par dossier.
+- Exemple : `cargo run --example single_instance`, puis de nouveau dans un autre
+  terminal. Tests : `instance/tests.rs`.
 
 ## Choisir quand l’application s’arrête
 

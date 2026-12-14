@@ -3,8 +3,8 @@ pub(super) use super::super::{
     protocol::{
         WP_FRACTIONAL_SCALE_V1, WP_VIEWPORT, XDG_SURFACE, XDG_TOPLEVEL,
         ZXDG_TOPLEVEL_DECORATION_V1, wl_compositor, wl_surface, wp_fractional_scale_manager_v1,
-        wp_fractional_scale_v1, wp_viewport, wp_viewporter, xdg_surface, xdg_toplevel, xdg_wm_base,
-        zxdg_decoration_manager_v1, zxdg_toplevel_decoration_v1,
+        wp_fractional_scale_v1, wp_viewport, wp_viewporter, xdg_activation_v1, xdg_surface,
+        xdg_toplevel, xdg_wm_base, zxdg_decoration_manager_v1, zxdg_toplevel_decoration_v1,
     },
     shm::Buffer,
 };
@@ -31,6 +31,15 @@ pub(super) const STATE_SUSPENDED: u32 = 9;
 pub(super) const DECORATION_CLIENT: u32 = 1;
 pub(super) const DECORATION_SERVER: u32 = 2;
 
+/// Objets globaux qui recréent le rôle d'une fenêtre masquée puis réaffichée.
+#[derive(Clone, Copy)]
+pub(super) struct Shell {
+    pub wm_base: Ptr,
+    pub decoration: Ptr,
+    pub exporter: Ptr,
+    pub exported: &'static crate::platform::linux::ffi::wayland::Interface,
+    pub activation: Ptr,
+}
 pub(crate) struct Window {
     pub surface: Ptr,
     pub xdg: Ptr,
@@ -82,6 +91,7 @@ pub(crate) struct Window {
     pub foreign_handle: Option<String>,
     /// Instants d'affichage des images, pendant la sonde de défilement.
     pub presentation: super::super::presentation::Presentation,
+    pub(super) shell: Shell,
 }
 impl Window {
     /// Charge l'application, puis crée sa surface (affichée à la première configuration).
@@ -113,55 +123,6 @@ impl Window {
             Kind::Surface,
             NEW
         );
-        let xdg = create!(
-            globals.wm_base,
-            xdg_wm_base::GET_XDG_SURFACE,
-            &XDG_SURFACE,
-            Kind::XdgSurface,
-            NEW,
-            surface
-        );
-        let toplevel = create!(
-            xdg,
-            xdg_surface::GET_TOPLEVEL,
-            &XDG_TOPLEVEL,
-            Kind::Toplevel,
-            NEW
-        );
-        request!(
-            toplevel,
-            xdg_toplevel::SET_TITLE,
-            text(options.title).as_ptr()
-        );
-        request!(
-            toplevel,
-            xdg_toplevel::SET_APP_ID,
-            text(&crate::platform::linux::shell::app_id()).as_ptr()
-        );
-        request!(
-            toplevel,
-            xdg_toplevel::SET_MIN_SIZE,
-            options.min_width.max(1),
-            options.min_height.max(1)
-        );
-        let mut decoration = std::ptr::null_mut();
-        if !globals.decoration.is_null() {
-            decoration = create!(
-                globals.decoration,
-                zxdg_decoration_manager_v1::GET_TOPLEVEL_DECORATION,
-                &ZXDG_TOPLEVEL_DECORATION_V1,
-                Kind::Decoration,
-                NEW,
-                toplevel
-            );
-            // Barre de titre demandée : celle du compositeur s'il en dessine une.
-            let mode = if options.title_bar {
-                DECORATION_SERVER
-            } else {
-                DECORATION_CLIENT
-            };
-            request!(decoration, zxdg_toplevel_decoration_v1::SET_MODE, mode);
-        }
         // Viewport : échelle fractionnaire, et images réduites étirées pendant un mouvement
         // (`paint.rs`), même sans échelle fractionnaire (GNOME 42).
         let (mut fractional, mut viewport) = (std::ptr::null_mut(), std::ptr::null_mut());
@@ -187,33 +148,20 @@ impl Window {
         }
         let gpu = paint::gpu(&options, gpu.as_ref(), display, surface);
         let border = super::border::Border::new(globals, surface);
-        let exported = if globals.exporter.is_null() {
-            std::ptr::null_mut()
-        } else {
-            create!(
-                globals.exporter,
-                super::super::protocol::zxdg_exporter::EXPORT_TOPLEVEL,
-                globals.exported,
-                Kind::Exported,
-                NEW,
-                surface
-            )
-        };
-        // Premier envoi sans image : le compositeur répond par la configuration initiale.
-        request!(surface, wl_surface::COMMIT);
         let mut session = Session::new(id, options, (runtime, renderer), wake);
         // Tampons ARGB (Cairo) ou surface Vulkan à canal alpha : le moteur arrondit les
         // coins ; une surface Vulkan opaque les garde carrés.
         session.rounded_frame = gpu.as_ref().is_none_or(|(_, target)| target.has_alpha());
         session.gpu = gpu;
-        Ok(Self {
+        let null = std::ptr::null_mut();
+        let mut window = Self {
             session,
             surface,
-            xdg,
-            toplevel,
+            xdg: null,
+            toplevel: null,
             viewport,
             fractional,
-            decoration,
+            decoration: null,
             frame: std::ptr::null_mut(),
             pending: None,
             configured: false,
@@ -231,10 +179,113 @@ impl Window {
             regions: None,
             border,
             geometry: None,
-            exported,
+            exported: null,
             foreign_handle: None,
             presentation: super::super::presentation::Presentation::new(globals.presentation),
-        })
+            shell: Shell {
+                wm_base: globals.wm_base,
+                decoration: globals.decoration,
+                exporter: globals.exporter,
+                exported: globals.exported,
+                activation: globals.activation,
+            },
+        };
+        window.create_role(true);
+        // Premier envoi sans image : le compositeur répond par la configuration initiale.
+        request!(surface, wl_surface::COMMIT);
+        Ok(window)
+    }
+    /// Rôle de fenêtre (`xdg_surface`, `xdg_toplevel`), décoration et export : à
+    /// l'ouverture, et au réaffichage d'une fenêtre masquée (`visibility.rs`).
+    pub(super) fn create_role(&mut self, opening: bool) {
+        let shell = self.shell;
+        self.xdg = create!(
+            shell.wm_base,
+            xdg_wm_base::GET_XDG_SURFACE,
+            &XDG_SURFACE,
+            Kind::XdgSurface,
+            NEW,
+            self.surface
+        );
+        self.toplevel = create!(
+            self.xdg,
+            xdg_surface::GET_TOPLEVEL,
+            &XDG_TOPLEVEL,
+            Kind::Toplevel,
+            NEW
+        );
+        let options = &self.session.options;
+        request!(
+            self.toplevel,
+            xdg_toplevel::SET_TITLE,
+            text(options.title).as_ptr()
+        );
+        request!(
+            self.toplevel,
+            xdg_toplevel::SET_APP_ID,
+            text(&crate::platform::linux::shell::app_id()).as_ptr()
+        );
+        if opening {
+            request!(
+                self.toplevel,
+                xdg_toplevel::SET_MIN_SIZE,
+                options.min_width.max(1),
+                options.min_height.max(1)
+            );
+        } else {
+            self.announce_limits();
+        }
+        if !shell.decoration.is_null() {
+            self.decoration = create!(
+                shell.decoration,
+                zxdg_decoration_manager_v1::GET_TOPLEVEL_DECORATION,
+                &ZXDG_TOPLEVEL_DECORATION_V1,
+                Kind::Decoration,
+                NEW,
+                self.toplevel
+            );
+            // Barre de titre demandée : celle du compositeur s'il en dessine une.
+            let mode = if self.session.options.title_bar {
+                DECORATION_SERVER
+            } else {
+                DECORATION_CLIENT
+            };
+            request!(self.decoration, zxdg_toplevel_decoration_v1::SET_MODE, mode);
+        }
+        if !shell.exporter.is_null() {
+            self.exported = create!(
+                shell.exporter,
+                super::super::protocol::zxdg_exporter::EXPORT_TOPLEVEL,
+                shell.exported,
+                Kind::Exported,
+                NEW,
+                self.surface
+            );
+        }
+    }
+    /// Détruit le rôle de fenêtre : le compositeur oublie la fenêtre (dock, alt-tab).
+    pub(super) fn destroy_role(&mut self) {
+        destroy!(self.decoration, zxdg_toplevel_decoration_v1::DESTROY);
+        destroy!(
+            self.exported,
+            super::super::protocol::zxdg_exported::DESTROY
+        );
+        destroy!(self.toplevel, xdg_toplevel::DESTROY);
+        destroy!(self.xdg, xdg_surface::DESTROY);
+        let null = std::ptr::null_mut();
+        (self.decoration, self.exported, self.toplevel, self.xdg) = (null, null, null, null);
+        self.foreign_handle = None;
+    }
+    /// Premier plan avec le jeton d'une seconde instance, si le compositeur le permet.
+    pub(super) fn activate(&self, token: &str) {
+        if !self.shell.activation.is_null() {
+            request!(
+                self.shell.activation,
+                xdg_activation_v1::ACTIVATE,
+                text(token).as_ptr(),
+                self.surface
+            );
+        }
     }
     /// Bordure de redimensionnement et géométrie de la fenêtre, à jour de sa taille et de
     /// ses états : la bordure n'est montrée que si les bords se tirent.
@@ -340,6 +391,9 @@ impl Window {
         true
     }
     pub fn set_maximized(&self, maximized: bool) {
+        if self.toplevel.is_null() {
+            return;
+        }
         request!(
             self.toplevel,
             if maximized {
@@ -350,6 +404,9 @@ impl Window {
         );
     }
     pub fn minimize(&self) {
+        if self.toplevel.is_null() {
+            return;
+        }
         request!(self.toplevel, xdg_toplevel::SET_MINIMIZED);
     }
 }
@@ -361,16 +418,10 @@ impl Drop for Window {
             // SAFETY : rappel en attente, oublié avec la fenêtre.
             unsafe { crate::platform::linux::ffi::wayland::wl_proxy_destroy(self.frame) };
         }
-        destroy!(self.decoration, zxdg_toplevel_decoration_v1::DESTROY);
         destroy!(self.fractional, wp_fractional_scale_v1::DESTROY);
         destroy!(self.viewport, wp_viewport::DESTROY);
         self.border = None;
-        destroy!(
-            self.exported,
-            super::super::protocol::zxdg_exported::DESTROY
-        );
-        destroy!(self.toplevel, xdg_toplevel::DESTROY);
-        destroy!(self.xdg, xdg_surface::DESTROY);
+        self.destroy_role();
         self.buffers.clear();
         destroy!(self.surface, wl_surface::DESTROY);
     }

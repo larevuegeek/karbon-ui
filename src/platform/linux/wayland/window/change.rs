@@ -48,7 +48,14 @@ impl Window {
                 self.session.facts.resizable = resizable;
                 self.announce_limits();
             }
+            // Masquée (sans rôle) : l'état est retenu pour le réaffichage.
+            WindowChange::Maximized(maximized) if self.toplevel.is_null() => {
+                self.session.maximized = maximized;
+            }
             WindowChange::Maximized(maximized) => self.set_maximized(maximized),
+            WindowChange::Fullscreen(fullscreen) if self.toplevel.is_null() => {
+                self.session.facts.fullscreen = fullscreen;
+            }
             WindowChange::Fullscreen(true) => request!(
                 self.toplevel,
                 xdg_toplevel::SET_FULLSCREEN,
@@ -58,9 +65,14 @@ impl Window {
                 request!(self.toplevel, xdg_toplevel::UNSET_FULLSCREEN)
             }
             WindowChange::Visible(visible) => self.set_visible(visible),
-            // Sans jeton d'activation, seule une fenêtre masquée peut revenir au premier
-            // plan : elle est remappée (`visibility.rs`).
-            WindowChange::Focus => self.set_visible(true),
+            // Masquée : remappée, donc au premier plan (`visibility.rs`) ; visible : seul le
+            // jeton d'une seconde instance (`xdg-activation`) peut l'y mettre.
+            WindowChange::Focus => {
+                self.set_visible(true);
+                if let Some(token) = crate::instance::take_activation_token() {
+                    self.activate(&token);
+                }
+            }
             WindowChange::Topmost(_)
             | WindowChange::Position { .. }
             | WindowChange::Center
@@ -69,7 +81,11 @@ impl Window {
     }
     /// Bornes de taille annoncées au compositeur (fixes pour une fenêtre non
     /// redimensionnable ; `0` : pas de maximum).
-    fn announce_limits(&self) {
+    pub(super) fn announce_limits(&self) {
+        // Masquée : annoncées à la recréation du rôle.
+        if self.toplevel.is_null() {
+            return;
+        }
         let ((min_width, min_height), max) = self.session.size_limits();
         let (max_width, max_height) = max.unwrap_or((0, 0));
         request!(

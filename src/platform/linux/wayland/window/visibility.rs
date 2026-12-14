@@ -1,10 +1,12 @@
 //! Masquer et réafficher une fenêtre sous Wayland. `xdg_toplevel` n'a pas de requête
-//! « masquer » : la surface est démappée par un envoi sans tampon, qui garde son rôle, son
-//! titre, son identifiant d'application et sa décoration. Elle est remappée par un nouvel
-//! envoi initial sans tampon ; le compositeur y répond par une configuration, suivie d'une
-//! image entière. Une fenêtre remappée est une nouvelle fenêtre pour le compositeur, qui
-//! la met au premier plan (GNOME, KDE) : c'est le seul moyen de la ramener sans jeton
-//! d'activation (clic sur l'icône de la zone de notification).
+//! « masquer » : la surface est démappée par un envoi sans tampon, puis son rôle
+//! (`xdg_toplevel`, `xdg_surface`, décoration, export) est détruit. Un rôle seulement
+//! démappé restait connu de GNOME, qui montrait une fenêtre « inconnue » dans le dock
+//! (RustMusic #101). Le réaffichage recrée le rôle sur la même `wl_surface` (titre,
+//! identifiant, bornes, décoration, états), suivi d'un envoi initial sans tampon ; le
+//! compositeur répond par une configuration, puis une image entière. Une fenêtre
+//! remappée est une nouvelle fenêtre pour le compositeur, qui la met au premier plan
+//! (GNOME, KDE) ; un jeton d'activation (seconde instance) le demande aussi.
 use super::{Ptr, Window, request, wl_surface, xdg_toplevel};
 
 impl Window {
@@ -15,9 +17,17 @@ impl Window {
         }
         if visible {
             self.hidden = false;
-            // L'agrandissement est un état demandé avant le mappage, comme à l'ouverture.
+            self.create_role(false);
+            // Agrandissement et plein écran : états demandés avant le mappage.
             if self.session.maximized {
                 request!(self.toplevel, xdg_toplevel::SET_MAXIMIZED);
+            }
+            if self.session.facts.fullscreen {
+                request!(
+                    self.toplevel,
+                    xdg_toplevel::SET_FULLSCREEN,
+                    std::ptr::null_mut::<std::ffi::c_void>()
+                );
             }
             request!(self.surface, wl_surface::COMMIT);
             return;
@@ -31,6 +41,7 @@ impl Window {
             unsafe { crate::platform::linux::ffi::wayland::wl_proxy_destroy(self.frame) };
             self.frame = std::ptr::null_mut();
         }
+        // Démappée sans tampon d'abord : un nouveau rôle exige une surface sans tampon.
         request!(
             self.surface,
             wl_surface::ATTACH,
@@ -39,10 +50,12 @@ impl Window {
             0i32
         );
         request!(self.surface, wl_surface::COMMIT);
-        // Aucune image avant la configuration qui suivra le remappage ; géométrie et
-        // régions redéclarées à ce moment-là.
+        self.destroy_role();
+        // Aucune image avant la configuration du nouveau rôle ; géométrie et régions
+        // redéclarées à ce moment-là.
         self.configured = false;
         self.acked = false;
+        self.suspended = false;
         self.pending = None;
         self.geometry = None;
         self.regions = None;

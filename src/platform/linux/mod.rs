@@ -51,6 +51,10 @@ mod shell;
 #[cfg(test)]
 mod tests;
 mod tray;
+/// Une icône posée est-elle affichée (`window::tray_available`).
+pub(crate) fn tray_host_available() -> Option<bool> {
+    tray::host_available()
+}
 // Renderer Vulkan : fenêtres (chemin par défaut) et rendus hors écran en mode `Gpu`.
 mod backend;
 mod vulkan;

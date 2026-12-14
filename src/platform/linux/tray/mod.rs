@@ -15,7 +15,7 @@ mod pixmap;
 mod service;
 
 pub(in crate::platform::linux) use pixmap::window_icon;
-pub(in crate::platform::linux) use service::Tray;
+pub(in crate::platform::linux) use service::{Tray, host_available};
 
 #[cfg(test)]
 mod tests;

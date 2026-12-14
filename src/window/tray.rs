@@ -110,6 +110,29 @@ pub enum TrayMenuItem {
     Separator,
 }
 
+/// Whether a [`TrayIcon`] set by this process is shown to the user: `Some(true)` on
+/// Windows and macOS; on Linux, whether a `StatusNotifierWatcher` accepted the icon
+/// (`Some(false)` on GNOME without the AppIndicator extension), `None` until the first
+/// icon has been set and registered (it takes a moment after
+/// [`WindowCommand::Tray`](super::WindowCommand::Tray)). An application that hides its
+/// window to the tray should quit instead when this is `Some(false)`: the user would have
+/// no way to bring it back.
+#[must_use]
+pub fn tray_available() -> Option<bool> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::platform::tray_host_available()
+    }
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        Some(true)
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    {
+        None
+    }
+}
+
 /// What the user did with a window's [`TrayIcon`], delivered to
 /// [`Application::tray_event`](crate::application::Application::tray_event).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

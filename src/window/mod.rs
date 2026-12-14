@@ -16,6 +16,6 @@ mod tray;
 pub use desktop::{
     MessageAnswer, MessageButtons, MessageIcon, Monitor, Placement, message_box, monitors,
 };
-pub use tray::{TrayEvent, TrayIcon, TrayMenuItem};
+pub use tray::{TrayEvent, TrayIcon, TrayMenuItem, tray_available};
 mod config;
 pub use config::*;

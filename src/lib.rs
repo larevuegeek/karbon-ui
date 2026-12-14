@@ -100,6 +100,7 @@ pub mod clipboard;
 pub mod diagnostics;
 mod error;
 pub mod hotkeys;
+pub mod instance;
 pub mod intl;
 mod json;
 pub mod navigation;

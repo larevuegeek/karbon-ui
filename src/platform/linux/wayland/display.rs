@@ -98,6 +98,8 @@ pub(super) struct Globals {
     pub exported: &'static crate::platform::linux::ffi::wayland::Interface,
     /// Instants d'affichage (`wp_presentation`), liés seulement pendant la sonde.
     pub presentation: Ptr,
+    /// Premier plan avec un jeton (`xdg_activation_v1`).
+    pub activation: Ptr,
 }
 pub(super) struct Display {
     pub raw: Ptr,
@@ -139,6 +141,7 @@ impl Display {
                 exporter: std::ptr::null_mut(),
                 exported: &protocol::ZXDG_EXPORTED_V2,
                 presentation: std::ptr::null_mut(),
+                activation: std::ptr::null_mut(),
             },
         };
         display.roundtrip()?;
@@ -266,6 +269,9 @@ impl Display {
                 }
                 "wp_presentation" if std::env::var_os("KARBON_SCROLL_PROBE").is_some() => {
                     g.presentation = bind(&protocol::WP_PRESENTATION, 1, Kind::Silent);
+                }
+                "xdg_activation_v1" => {
+                    g.activation = bind(&protocol::XDG_ACTIVATION_V1, 1, Kind::Silent);
                 }
                 "zwp_text_input_manager_v3" => {
                     g.text_input = bind(&protocol::ZWP_TEXT_INPUT_MANAGER_V3, 1, Kind::Silent);

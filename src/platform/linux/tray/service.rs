@@ -11,7 +11,7 @@ use crate::{
     window::{TrayEvent, TrayIcon, TrayMenuItem},
 };
 use std::sync::{
-    atomic::{AtomicU32, Ordering},
+    atomic::{AtomicU8, AtomicU32, Ordering},
     mpsc::{Receiver, Sender, TryRecvError, channel},
 };
 
@@ -25,6 +25,21 @@ const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 /// Attente des messages entre deux lectures des mises à jour de la fenêtre : borne le
 /// délai d'un changement d'icône et de l'arrêt du thread.
 const WAIT_MS: i32 = 250;
+
+/// Gardien des icônes sur le bus : inconnu (`0`), présent (`1`), absent (`2`).
+static HOST: AtomicU8 = AtomicU8::new(0);
+
+/// Une icône posée est-elle affichée : `None` tant qu'aucune n'a pu le savoir.
+pub(in crate::platform::linux) fn host_available() -> Option<bool> {
+    match HOST.load(Ordering::Relaxed) {
+        1 => Some(true),
+        2 => Some(false),
+        _ => None,
+    }
+}
+fn set_host(available: bool) {
+    HOST.store(if available { 1 } else { 2 }, Ordering::Relaxed);
+}
 
 /// Ce que publie une icône : identité, titre (infobulle), images et menu.
 #[derive(Clone, Debug)]
@@ -112,6 +127,7 @@ fn serve(
 ) {
     let Some(bus) = Connection::session() else {
         eprintln!("karbon-ui: tray icon unavailable (no D-Bus session bus)");
+        set_host(false);
         return;
     };
     static NEXT: AtomicU32 = AtomicU32::new(1);
@@ -126,7 +142,9 @@ fn serve(
         "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',\
          member='NameOwnerChanged',arg0='{WATCHER}'"
     ));
-    if !register(&bus, &name) {
+    let registered = register(&bus, &name);
+    set_host(registered);
+    if !registered {
         eprintln!(
             "karbon-ui: no StatusNotifierWatcher on the session bus; the tray icon appears \
              when one starts (GNOME needs the AppIndicator extension)"
@@ -164,8 +182,10 @@ fn serve(
                 SIGNAL if message.member() == "NameOwnerChanged" => {
                     let mut args = message.reader();
                     let (_, _, owner) = (args.string(), args.string(), args.string());
-                    if owner.is_some_and(|owner| !owner.is_empty()) {
-                        register(&bus, &name);
+                    // Gardien apparu : inscription ; parti : plus d'icône affichée.
+                    match owner {
+                        Some(owner) if !owner.is_empty() => set_host(register(&bus, &name)),
+                        _ => set_host(false),
                     }
                 }
                 _ => {}

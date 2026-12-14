@@ -128,7 +128,7 @@ impl Wayland {
             let edge = self
                 .windows
                 .iter()
-                .find(|w| w.session.id == id)
+                .find(|w| w.session.id == id && !w.toplevel.is_null())
                 .and_then(|w| Some((w.toplevel, w.session.outer_edge(position)?.0)));
             if let (BUTTON_LEFT, true, Some((toplevel, edge))) = (button, pressed, edge) {
                 request!(toplevel, xdg_toplevel::RESIZE, seat, serial, xdg_edge(edge));
@@ -141,7 +141,12 @@ impl Wayland {
                 let Some(press) = self.with(id, |w| w.session.press(position, now)) else {
                     return;
                 };
-                let Some(w) = self.windows.iter().find(|w| w.session.id == id) else {
+                // Masquée entre-temps (sans rôle) : plus rien à déplacer.
+                let Some(w) = self
+                    .windows
+                    .iter()
+                    .find(|w| w.session.id == id && !w.toplevel.is_null())
+                else {
                     return;
                 };
                 match press {
@@ -188,7 +193,7 @@ impl Wayland {
                 let caption = self
                     .windows
                     .iter()
-                    .find(|w| w.session.id == id)
+                    .find(|w| w.session.id == id && !w.toplevel.is_null())
                     .filter(|w| w.session.caption_at(position));
                 match caption {
                     Some(w) => request!(

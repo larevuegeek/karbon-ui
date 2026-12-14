@@ -1,5 +1,24 @@
 # Changements
 
+## 0.3.48
+
+- **Linux/Wayland : masquer une fenêtre détruit son rôle** (`xdg_toplevel`,
+  `xdg_surface`, décoration) après avoir détaché le tampon ; afficher le recrée sur la
+  même surface avec titre, `app_id`, tailles limites, décoration et état agrandi. GNOME
+  gardait sinon une entrée « Unknown » dans le dock pour une fenêtre réduite dans la
+  zone de notification (RustMusic #101). Rien ne se dessine sans rôle.
+- **Instance unique** (`instance::SingleInstance`), sans crate tiers : le second
+  lancement transmet ses arguments à la première instance puis s'arrête. Mutex nommé et
+  tube local sous Windows, socket Unix dans `XDG_RUNTIME_DIR` sous Linux et macOS (socket
+  orpheline remplacée). Exemple `single_instance`.
+- **`xdg_activation_v1`** : `WindowChange::Focus` active la fenêtre avec le jeton
+  (`XDG_ACTIVATION_TOKEN`, `DESKTOP_STARTUP_ID`) transmis par une seconde instance.
+- **`window::tray_available()`** : `Some(false)` sous Linux sans gardien
+  `StatusNotifierWatcher`, pour quitter au lieu de masquer quand l'icône ne peut pas
+  s'afficher.
+- `windows-sys` : fonctions `Win32_Storage_FileSystem`, `Win32_System_IO`,
+  `Win32_System_Pipes` en plus (même crate).
+
 ## 0.3.47
 
 - **Linux/Wayland : présentation Vulkan en « fifo »** au lieu de « mailbox ». Ce chemin
