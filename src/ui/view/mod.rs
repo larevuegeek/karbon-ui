@@ -2,7 +2,7 @@
 mod lazy;
 mod style;
 pub use lazy::{lazy, memo_key, memo_placeholder, memo_reusable};
-pub(crate) use lazy::{previous_keys, transplant, with_previous};
+pub(crate) use lazy::{previous_keys, restore, transplant, with_previous};
 pub use style::ViewStyle;
 mod constructors;
 #[cfg(test)]

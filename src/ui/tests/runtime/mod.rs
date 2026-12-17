@@ -10,5 +10,6 @@ mod raw_input_additions;
 mod raw_input_panels;
 mod raw_input_pen;
 mod regions;
+mod rejected;
 mod tasks;
 mod wheel;

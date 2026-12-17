@@ -1,5 +1,15 @@
 # Changements
 
+## 0.3.50
+
+- **`Application::view_rejected`** : une vue refusée (plus de 50 000 éléments, deux
+  éléments de même identifiant, valeur invalide) ne ferme plus forcément l'application.
+  `Ok(true)` reconstruit aussitôt la vue après un changement d'état (revenir à la page
+  précédente, raccourcir une liste), `Ok(false)` attend la prochaine reconstruction. Sans
+  implémentation, l'erreur remonte comme avant ; la toute première vue aussi.
+- **La vue précédente reste entière** après un refus : sous-arbres paresseux, index et
+  focus lui sont rendus, elle répond toujours au clavier et à la souris.
+
 ## 0.3.49
 
 - **`WindowState::visible`** : l'application sait si sa fenêtre est montrée (Windows,

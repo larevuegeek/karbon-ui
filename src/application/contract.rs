@@ -180,6 +180,36 @@ pub trait Application: 'static {
     fn frame_work(&mut self) -> bool {
         false
     }
+    /// The tree just built by [`view`](Self::view) was refused: more than
+    /// [`MAX_ELEMENTS`](crate::ui::layout::MAX_ELEMENTS) elements, two elements with the
+    /// same identifier, an invalid value (see [`layout::validate`](crate::ui::layout::validate)).
+    /// By default the error is returned, which ends the window's loop. Return `Ok` to keep
+    /// the previous view on screen instead: `Ok(true)` builds the view again right away,
+    /// after a change of the state (back to the previous page, shorter list), `Ok(false)`
+    /// waits for the next rebuild. Never called for the first view, which has nothing to
+    /// fall back on.
+    ///
+    /// ```
+    /// use karbon_ui::ui::prelude::*;
+    ///
+    /// #[derive(Default)]
+    /// struct Pages {
+    ///     open: Option<u64>,
+    /// }
+    /// impl Application for Pages {
+    ///     type Message = ();
+    ///     fn view_rejected(&mut self, error: karbon_ui::Error) -> karbon_ui::Result<bool> {
+    ///         eprintln!("{error}");
+    ///         // Leaves the page that cannot be shown; the home page has no way out.
+    ///         self.open.take().map(|_| true).ok_or(error)
+    ///     }
+    ///     # fn view(&self, _: &ViewContext) -> Element { text("t", "") }
+    ///     # fn update(&mut self, _: ()) -> bool { false }
+    /// }
+    /// ```
+    fn view_rejected(&mut self, error: crate::Error) -> crate::Result<bool> {
+        Err(error)
+    }
     /// Receive the window's geometry and state: once when it is shown, then after each
     /// change of position, size, scale, maximized, minimized or full-screen state, and
     /// at the start and end of a move or resize with the pointer. Return `true` to
@@ -398,6 +428,7 @@ pub(crate) trait DynApplication {
     fn color_preferences(&self) -> ColorPreferences;
     fn has_frame_work(&self) -> bool;
     fn frame_work(&mut self) -> bool;
+    fn view_rejected(&mut self, error: crate::Error) -> crate::Result<bool>;
     fn window_changed(&mut self, state: crate::window::WindowState) -> bool;
     fn tray_event(&mut self, event: crate::window::TrayEvent) -> bool;
     fn image_loader(&self) -> Option<crate::resources::ImageLoader>;
@@ -465,6 +496,9 @@ impl<A: Application> DynApplication for A {
     }
     fn frame_work(&mut self) -> bool {
         Application::frame_work(self)
+    }
+    fn view_rejected(&mut self, error: crate::Error) -> crate::Result<bool> {
+        Application::view_rejected(self, error)
     }
     fn window_changed(&mut self, state: crate::window::WindowState) -> bool {
         Application::window_changed(self, state)

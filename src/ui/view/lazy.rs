@@ -106,6 +106,19 @@ pub(crate) fn with_previous<R>(
 /// Remplace les éléments vides posés par la vue (`memo_placeholder`) par les sous-arbres
 /// de la vue précédente `old`, qui y laisse des éléments vides.
 pub(crate) fn transplant(new: &mut Element, old: Option<&mut Element>) {
+    if let Some(old) = old {
+        exchange(new, old, false);
+    }
+}
+
+/// Vue `new` refusée : `old` retrouve les sous-arbres qu'elle lui avait laissés.
+pub(crate) fn restore(old: &mut Element, new: &mut Element) {
+    exchange(old, new, true);
+}
+
+/// Remplit les éléments vides de `new` avec les sous-arbres de `old`. `back` : seuls ceux
+/// qui venaient d'être repris sont rendus, et ne comptent plus comme repris.
+fn exchange(new: &mut Element, old: &mut Element, back: bool) {
     fn wanted(node: &Element, ids: &mut FastMap<ElementId, ()>) {
         if node.memo.as_deref().is_some_and(|m| m.placeholder) {
             ids.insert(node.id, ());
@@ -119,41 +132,41 @@ pub(crate) fn transplant(new: &mut Element, old: Option<&mut Element>) {
         node: &mut Element,
         ids: &FastMap<ElementId, ()>,
         out: &mut FastMap<ElementId, Element>,
+        back: bool,
     ) {
         for child in &mut node.children {
-            if ids.contains_key(&child.id) && child.memo.as_deref().is_some_and(|m| !m.placeholder)
-            {
+            let movable = |m: &crate::ui::core::element::memo::MemoState| {
+                !m.placeholder && (!back || m.transplanted)
+            };
+            if ids.contains_key(&child.id) && child.memo.as_deref().is_some_and(movable) {
                 let id = child.id;
                 let empty = Element::memo_placeholder(id, 0);
                 out.insert(id, std::mem::replace(child, empty));
             } else {
-                take(child, ids, out);
+                take(child, ids, out, back);
             }
         }
     }
-    fn give(node: &mut Element, taken: &mut FastMap<ElementId, Element>) {
+    fn give(node: &mut Element, taken: &mut FastMap<ElementId, Element>, back: bool) {
         for child in &mut node.children {
             if child.memo.as_deref().is_some_and(|m| m.placeholder) {
                 if let Some(mut subtree) = taken.remove(&child.id) {
                     if let Some(memo) = subtree.memo.as_deref_mut() {
-                        memo.transplanted = true;
+                        memo.transplanted = !back;
                     }
                     *child = subtree;
                 }
             } else {
-                give(child, taken);
+                give(child, taken, back);
             }
         }
     }
-    let Some(old) = old else {
-        return;
-    };
     let mut ids = FastMap::default();
     wanted(new, &mut ids);
     if ids.is_empty() {
         return;
     }
     let mut taken = FastMap::default();
-    take(old, &ids, &mut taken);
-    give(new, &mut taken);
+    take(old, &ids, &mut taken, back);
+    give(new, &mut taken, back);
 }

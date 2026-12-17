@@ -26,6 +26,10 @@ const FRAME_WORK_WAKE: std::time::Duration = std::time::Duration::from_millis(12
 /// Durée maximale d'une reconstruction retenue : une image, si la suivante ne vient pas.
 const REBUILD_HOLD: std::time::Duration = std::time::Duration::from_millis(20);
 
+/// Vues essayées dans une même image quand l'application change la sienne après un refus
+/// (`Application::view_rejected`) ; au-delà, l'ancienne reste.
+const VIEW_ATTEMPTS: usize = 3;
+
 /// Vue construite et clés des sous-arbres mémorisés de la vue précédente.
 type BuiltView = (
     Element,
@@ -54,6 +58,27 @@ impl UiRuntime {
         if !self.invalidation.rebuild {
             return Ok(false);
         }
+        for _ in 0..VIEW_ATTEMPTS {
+            let forgotten = self.invalidation.forget_memos;
+            let Err(error) = self.replace_view(context, now) else {
+                return Ok(true);
+            };
+            // Première vue : rien à garder à l'écran.
+            if self.root.is_none() {
+                return Err(error);
+            }
+            self.invalidation.forget_memos |= forgotten;
+            if !self.app.view_rejected(error)? {
+                break;
+            }
+        }
+        self.invalidation.rebuild = false;
+        Ok(false)
+    }
+
+    /// Construit la vue et la met à la place de l'ancienne. Une vue refusée laisse l'ancienne
+    /// entière : ses sous-arbres repris lui sont rendus.
+    fn replace_view(&mut self, context: ViewContext, now: Instant) -> crate::Result<()> {
         let stage = Instant::now();
         crate::ui::styling::set_color_scheme(self.invalidation.colors);
         let (mut root, keys) = self.build_view(context);
@@ -96,8 +121,19 @@ impl UiRuntime {
         // la suivante (sauf les lignes qu'une liste virtuelle fabrique pendant le layout,
         // vérifiées après lui). Les sous-arbres repris ne sont pas reparcourus : seul ce
         // qui dépend de leurs nouveaux ancêtres est regardé (`CheckedSubtree`).
-        layout::validate(&root)?;
-        let live = self.interaction.index_tree(&mut root, &self.components)?;
+        let checked = layout::validate(&root)
+            .and_then(|()| self.interaction.index_tree(&mut root, &self.components));
+        let live = match checked {
+            Ok(live) => live,
+            Err(error) => {
+                crate::ui::text_input::take_autofocus_built();
+                if let Some(old) = &mut self.root {
+                    crate::ui::view::restore(old, &mut root);
+                    self.interaction.index_tree(old, &self.components)?;
+                }
+                return Err(error);
+            }
+        };
         if layer_changed {
             self.interaction.focus_visible = !pointer_close;
             self.interaction.keyboard_pressed = None;
@@ -134,7 +170,7 @@ impl UiRuntime {
         self.invalidation.relayout = true;
         self.invalidation.stats.views += 1;
         self.invalidation.stats.view_time += stage.elapsed();
-        Ok(true)
+        Ok(())
     }
 
     /// Contexte de la suite de l'image : une vue bâtie avec le kit donne ses couleurs au
