@@ -1,5 +1,19 @@
 # Changements
 
+## 0.3.49
+
+- **`WindowState::visible`** : l'application sait si sa fenêtre est montrée (Windows,
+  macOS, X11, Wayland), même masquée par un autre programme sous Windows. Un raccourci
+  « afficher / masquer » se décide avec `visible`, `focused` et `minimized` (RustMusic #109).
+- **`WindowOptions::visible`** (`true` par défaut) : `false` ouvre la fenêtre cachée, sans
+  l'afficher un instant, jusqu'à `WindowChange::Visible(true)` ou `Focus` (démarrage dans
+  la barre système).
+- **Linux : `WindowState::focused` suit le clavier** ; il valait toujours `true`. Une
+  fenêtre surgissante peut s'y fier comme sous Windows et macOS.
+- **Raccourcis globaux et premier plan** : sous Windows, le droit accordé au thread des
+  raccourcis est étendu au processus, sinon `Focus` laissait parfois la fenêtre derrière
+  les autres ; sous Wayland, le jeton d'activation du portail est gardé pour `Focus`.
+
 ## 0.3.48
 
 - **Linux/Wayland : masquer une fenêtre détruit son rôle** (`xdg_toplevel`,

@@ -109,8 +109,12 @@ logiques à l’échelle de l’écran principal, y vers le bas).
 | `Visible(bool)`, `Focus` | Masquer ou montrer sans fermer ; montrer, restaurer et passer au premier plan. |
 
 `WindowState::focused` dit si la fenêtre est la fenêtre active (le clavier lui va) ; il
-change à chaque activation ou désactivation (Windows, macOS ; toujours `true` sous Linux
-pour l'instant). `WindowOptions::taskbar: false` ouvre une fenêtre qui prend le focus
+change à chaque activation ou désactivation. `WindowState::visible` dit si elle est montrée :
+`false` après `Visible(false)`, même une fois masquée par un autre programme sous Windows ;
+réduite ou couverte, elle reste visible. Un raccourci « afficher / masquer » masque donc la
+fenêtre quand `visible && focused && !minimized`, sinon demande `Focus`.
+`WindowOptions::visible: false` ouvre la fenêtre cachée, sans l'afficher un instant (démarrage
+dans la barre système) ; `Visible(true)` ou `Focus` la montre. `WindowOptions::taskbar: false` ouvre une fenêtre qui prend le focus
 sans bouton dans la barre des tâches ni dans Alt+Tab (Windows ; ignoré ailleurs).
 
 Un changement incohérent (taille nulle ou négative, proportion nulle) est une erreur de
@@ -158,7 +162,7 @@ Ce que chaque plateforme honore (un changement impossible est ignoré) :
 | `AspectRatio` | oui (`WM_SIZING`) | oui | oui (`WM_NORMAL_HINTS`) | non (aucun protocole) |
 | `Topmost` | oui | oui (niveau flottant) | oui (`_NET_WM_STATE_ABOVE`) | non |
 | `Position`, `Center`, `KeepOnScreen` | oui | oui | oui (`_NET_WORKAREA`) | non : le compositeur place les fenêtres |
-| `Visible`, `Focus` | oui | oui | oui (`_NET_ACTIVE_WINDOW`) | `Visible` : oui (masquer détruit le rôle `xdg_toplevel`, afficher le recrée sur la même surface) ; `Focus` : ramène une fenêtre masquée, active la fenêtre avec le jeton `xdg_activation` d'une seconde instance s'il y en a un |
+| `Visible`, `Focus` | oui | oui | oui (`_NET_ACTIVE_WINDOW`) | `Visible` : oui (masquer détruit le rôle `xdg_toplevel`, afficher le recrée sur la même surface) ; `Focus` : ramène une fenêtre masquée, active la fenêtre avec le jeton `xdg_activation` d'une seconde instance ou d'un raccourci global s'il y en a un |
 | `WindowState::x`, `y` | oui | oui | oui | toujours 0 |
 | `WindowState::dragging` | oui (`WM_ENTERSIZEMOVE`, poignée) | oui (poignée, redimensionnement) | non | oui (`resizing`) |
 | Poignée `data-resize-region` | oui (suivie à la main) | oui (suivie à la main) | oui (`_NET_WM_MOVERESIZE`, règles du gestionnaire) | oui (`xdg_toplevel.resize`, règles du compositeur) |

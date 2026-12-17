@@ -8,15 +8,15 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::{ERROR_HOTKEY_ALREADY_REGISTERED, GetLastError},
-    System::Threading::GetCurrentThreadId,
+    System::Threading::{GetCurrentProcessId, GetCurrentThreadId},
     UI::{
         Input::KeyboardAndMouse::{
             MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN, RegisterHotKey,
             UnregisterHotKey,
         },
         WindowsAndMessaging::{
-            GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, WM_APP, WM_HOTKEY,
-            WM_USER,
+            AllowSetForegroundWindow, GetMessageW, MSG, PM_NOREMOVE, PeekMessageW,
+            PostThreadMessageW, WM_APP, WM_HOTKEY, WM_USER,
         },
     },
 };
@@ -99,6 +99,10 @@ fn run(commands: &Receiver<Command>, ready: &Sender<u32>, handler: &Handler) {
             WM_HOTKEY => {
                 let number = message.wParam as i32;
                 if let Some((_, id)) = active.iter().find(|(n, _)| *n == number) {
+                    // Windows accorde le premier plan à ce seul thread : étendu au processus,
+                    // pour qu'un raccourci puisse ramener la fenêtre (`WindowChange::Focus`).
+                    // SAFETY : identifiant de ce processus ; aucun pointeur.
+                    unsafe { AllowSetForegroundWindow(GetCurrentProcessId()) };
                     handler(HotkeyEvent::Pressed(id.clone()));
                 }
             }

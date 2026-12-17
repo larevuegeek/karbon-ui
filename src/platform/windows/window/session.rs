@@ -88,7 +88,7 @@ impl Session {
             if let Some(error) = take_error() {
                 return Err(error);
             }
-            if visible {
+            if visible && options.visible {
                 // SAFETY : fenêtre créée ci-dessus sur ce thread ; aucun pointeur transmis.
                 unsafe {
                     ShowWindow(

@@ -118,6 +118,7 @@ impl Window {
                 );
             }
             WindowChange::Visible(visible) => {
+                self.session.facts.visible = visible;
                 let xcb = connection.xcb;
                 // SAFETY : fenêtre valide de cette connexion.
                 unsafe {
@@ -129,6 +130,7 @@ impl Window {
                 }
             }
             WindowChange::Focus => {
+                self.session.facts.visible = true;
                 let xcb = connection.xcb;
                 // SAFETY : fenêtre valide de cette connexion.
                 unsafe { (xcb.xcb_map_window)(connection.raw, self.window) };

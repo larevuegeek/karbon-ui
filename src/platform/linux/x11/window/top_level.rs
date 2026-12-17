@@ -130,8 +130,11 @@ impl Window {
         this.session.physical = Some((width as usize, height as usize));
         this.properties(connection);
         this.session.gpu = paint::gpu(&this.session.options, gpu.as_ref(), connection, window);
-        // SAFETY : fenêtre créée ci-dessus.
-        unsafe { (xcb.xcb_map_window)(c, window) };
+        this.session.facts.visible = this.session.options.visible;
+        if this.session.facts.visible {
+            // SAFETY : fenêtre créée ci-dessus.
+            unsafe { (xcb.xcb_map_window)(c, window) };
+        }
         connection.flush();
         Ok(this)
     }

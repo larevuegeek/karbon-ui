@@ -9,6 +9,8 @@ pub(in crate::platform::linux) struct Facts {
     pub x: i32,
     pub y: i32,
     pub minimized: bool,
+    /// Montrée (`WindowOptions::visible`, `WindowChange::Visible`).
+    pub visible: bool,
     pub fullscreen: bool,
     /// Bords à tirer (`WindowChange::Resizable`).
     pub resizable: bool,
@@ -26,6 +28,7 @@ impl Default for Facts {
             x: 0,
             y: 0,
             minimized: false,
+            visible: true,
             fullscreen: false,
             resizable: true,
             dragging: false,
@@ -74,7 +77,8 @@ impl Session {
             topmost: self.options.topmost,
             resizable: self.facts.resizable,
             dragging: self.facts.dragging,
-            focused: true,
+            focused: self.focused,
+            visible: self.facts.visible,
         }
     }
     /// Remet l'état à l'application s'il a changé depuis le dernier envoi.

@@ -258,6 +258,13 @@ impl Portal {
                 if reader.string() == self.session
                     && let Some(id) = reader.string()
                 {
+                    // Horodatage, puis le jeton qui permet de passer au premier plan.
+                    reader.skip();
+                    if let Some(options) = reader.enter()
+                        && let Some(token) = entry(options, "activation_token", |mut v| v.string())
+                    {
+                        crate::instance::keep_activation_token(&token);
+                    }
                     (self.handler)(HotkeyEvent::Pressed(id));
                 }
             }

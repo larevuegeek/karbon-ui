@@ -127,6 +127,11 @@ pub struct WindowOptions {
     /// brings the application to the front when opened from the background. Ignored on
     /// Linux.
     pub taskbar: bool,
+    /// Show the window when it opens. `false` opens it hidden, until
+    /// [`WindowChange::Visible(true)`](super::WindowChange::Visible) or
+    /// [`WindowChange::Focus`](super::WindowChange::Focus): an application starting in the
+    /// system tray.
+    pub visible: bool,
     /// Keep the window above non-topmost windows (not available under Wayland).
     pub topmost: bool,
     /// Use the light theme instead of the dark one.
@@ -174,6 +179,7 @@ impl WindowOptions {
         click_through: false,
         activate: true,
         taskbar: true,
+        visible: true,
         topmost: false,
         light: false,
         profile: false,

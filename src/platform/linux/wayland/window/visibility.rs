@@ -15,6 +15,7 @@ impl Window {
         if visible != self.hidden {
             return;
         }
+        self.session.facts.visible = visible;
         if visible {
             self.hidden = false;
             self.create_role(false);

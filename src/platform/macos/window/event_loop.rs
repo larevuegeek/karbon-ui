@@ -190,10 +190,15 @@ pub(super) fn open(descriptor: WindowDescriptor, mtm: MainThreadMarker) -> crate
     SESSIONS.with(|s| s.borrow_mut().push(session));
     with(id, |s| s.paint());
     // Hors de l'emprunt des sessions : la fenêtre devenue clé le signale aussitôt.
-    let (activate, popup) = with(id, |s| {
-        Ok((s.options.activate, s.options.activate && !s.options.taskbar))
+    let (activate, popup, visible) = with(id, |s| {
+        let o = &s.options;
+        Ok((o.activate, o.activate && !o.taskbar, o.visible))
     })
-    .unwrap_or((false, false));
+    .unwrap_or((false, false, true));
+    // Ouverte cachée : montrée plus tard par `WindowChange::Visible` ou `Focus`.
+    if !visible {
+        return Ok(());
+    }
     if let Some(window) = window_of(id) {
         if activate {
             window.makeKeyAndOrderFront(None);
@@ -400,7 +405,9 @@ fn run_loop(
     menu::install(app, mtm);
     app.finishLaunching();
     // Des fenêtres toutes ouvertes sans activation ne prennent pas le premier plan.
-    let activate = windows.iter().any(|window| window.options.activate);
+    let activate = windows
+        .iter()
+        .any(|window| window.options.activate && window.options.visible);
     for descriptor in windows {
         open(descriptor, mtm)?;
     }

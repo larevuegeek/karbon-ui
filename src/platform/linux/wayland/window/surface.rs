@@ -190,9 +190,14 @@ impl Window {
                 activation: globals.activation,
             },
         };
-        window.create_role(true);
-        // Premier envoi sans image : le compositeur répond par la configuration initiale.
-        request!(surface, wl_surface::COMMIT);
+        // Ouverte cachée : aucun rôle, créé au premier affichage (`visibility.rs`).
+        window.hidden = !window.session.options.visible;
+        window.session.facts.visible = !window.hidden;
+        if !window.hidden {
+            window.create_role(true);
+            // Premier envoi sans image : le compositeur répond par la configuration initiale.
+            request!(surface, wl_surface::COMMIT);
+        }
         Ok(window)
     }
     /// Rôle de fenêtre (`xdg_surface`, `xdg_toplevel`), décoration et export : à

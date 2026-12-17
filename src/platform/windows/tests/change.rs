@@ -10,8 +10,8 @@ use windows_sys::Win32::{
     Graphics::Gdi::ClientToScreen,
     UI::WindowsAndMessaging::{
         DestroyWindow, GWL_EXSTYLE, GWL_STYLE, GetClientRect, GetWindowLongPtrW, GetWindowRect,
-        HTCAPTION, HTCLIENT, SendMessageW, WM_NCHITTEST, WS_EX_TOPMOST, WS_MAXIMIZEBOX,
-        WS_THICKFRAME,
+        HTCAPTION, HTCLIENT, IsWindowVisible, SW_HIDE, SendMessageW, ShowWindow, WM_NCHITTEST,
+        WS_EX_TOPMOST, WS_MAXIMIZEBOX, WS_THICKFRAME,
     },
 };
 
@@ -381,5 +381,50 @@ fn a_resize_handle_grows_a_fixed_square_window_by_the_larger_pointer_move() {
     assert_eq!((last.width, last.height), (250, 250));
     drop(scope);
     // SAFETY : fenêtre de test créée sur ce thread.
+    unsafe { DestroyWindow(window) };
+}
+
+#[test]
+fn a_window_opened_hidden_tells_when_it_is_shown_and_hidden() {
+    let (_apartment, session) = session();
+    let commands = Rc::new(RefCell::new(Vec::new()));
+    let states = Rc::new(RefCell::new(Vec::new()));
+    let app = Watcher {
+        commands: Rc::clone(&commands),
+        states: Rc::clone(&states),
+    };
+    let options = WindowOptions {
+        title: "Karbon UI - ouverte cachée",
+        x: -30_000,
+        y: -30_000,
+        width: 300,
+        height: 220,
+        min_width: 200,
+        min_height: 160,
+        activate: false,
+        visible: false,
+        renderer: RenderMode::Software,
+        ..WindowOptions::DEFAULT
+    };
+    let window = session
+        .open(WindowDescriptor::new(WindowId(1), options, app), true)
+        .unwrap();
+    // SAFETY : simple lecture de l'état d'une fenêtre de ce thread.
+    let shown = || unsafe { IsWindowVisible(window) } != 0;
+    let reported = || states.borrow().last().expect("state reported").visible;
+    assert!(!shown() && !reported());
+    for visible in [true, false, true] {
+        commands.borrow_mut().push(WindowCommand::Change(
+            WindowId(1),
+            WindowChange::Visible(visible),
+        ));
+        session.commands(true).unwrap();
+        assert_eq!((shown(), reported()), (visible, visible));
+    }
+    // Masquée de l'extérieur (un lanceur comme PowerToys) : l'application le sait aussi.
+    // SAFETY : commande d'affichage sur une fenêtre de ce thread.
+    unsafe { ShowWindow(window, SW_HIDE) };
+    assert!(!shown() && !reported());
+    // SAFETY : fenêtre de ce thread, détruite une fois.
     unsafe { DestroyWindow(window) };
 }

@@ -94,8 +94,12 @@ pub struct WindowState {
     /// gesture sends a state where it is `false`.
     pub dragging: bool,
     /// The window is the active one (keyboard focus): a pop-up closes itself when it
-    /// turns `false`. Windows and macOS; always `true` on Linux for now.
+    /// turns `false`.
     pub focused: bool,
+    /// The window is shown: `false` after [`WindowChange::Visible(false)`](WindowChange::Visible)
+    /// or when opened with [`WindowOptions::visible`](crate::window::WindowOptions::visible)
+    /// off. A minimized or covered window stays visible.
+    pub visible: bool,
 }
 
 /// Rectangle en pixels de l'écran (physiques ou logiques selon l'appelant).

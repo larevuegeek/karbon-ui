@@ -211,6 +211,8 @@ impl Session {
             dragging: window.inLiveResize()
                 || GRIP.with(Cell::get).is_some_and(|grip| grip.id == self.id),
             focused: window.isKeyWindow(),
+            // Réduite dans le Dock, AppKit la dit invisible.
+            visible: window.isVisible() || window.isMiniaturized(),
         }
     }
     /// Remet l'état à l'application s'il a changé depuis le dernier envoi.

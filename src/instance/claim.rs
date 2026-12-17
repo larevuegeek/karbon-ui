@@ -137,11 +137,16 @@ static TOKEN: Mutex<Option<String>> = Mutex::new(None);
 
 /// Message reçu : jeton gardé (Linux), puis rappel de l'application.
 pub(super) fn deliver(token: &str, arguments: Vec<String>, on_activate: &Activate) {
+    keep_activation_token(token);
+    on_activate(arguments);
+}
+
+/// Garde un jeton reçu (seconde instance, raccourci global du portail) pour `Focus`.
+pub(crate) fn keep_activation_token(token: &str) {
     let token = token.trim();
     if !token.is_empty() {
         *TOKEN.lock().unwrap_or_else(|e| e.into_inner()) = Some(token.to_owned());
     }
-    on_activate(arguments);
 }
 
 /// Jeton d'activation de la dernière seconde instance, retiré (Wayland, `Focus`).

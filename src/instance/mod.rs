@@ -11,6 +11,6 @@ mod unix;
 #[cfg(target_os = "windows")]
 mod windows;
 
-#[cfg(target_os = "linux")]
-pub(crate) use claim::take_activation_token;
 pub use claim::{Claim, SingleInstance};
+#[cfg(target_os = "linux")]
+pub(crate) use claim::{keep_activation_token, take_activation_token};
