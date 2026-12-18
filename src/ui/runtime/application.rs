@@ -27,6 +27,15 @@ impl UiRuntime {
         allowed
     }
 
+    /// Deliver external OS file drops ([`Application::files_dropped`]).
+    pub fn files_dropped(&mut self, paths: Vec<std::path::PathBuf>) -> bool {
+        let changed = self.app.files_dropped(paths);
+        if changed {
+            self.invalidate();
+        }
+        changed
+    }
+
     /// Drain the background work requested by the application
     /// (see [`Application::take_task_commands`]), followed by the decodes of its
     /// [`ImageLoader`](crate::resources::ImageLoader) and the subscription of its
