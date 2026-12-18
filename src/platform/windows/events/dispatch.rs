@@ -201,7 +201,41 @@ pub(super) unsafe fn window_message(
         {
             0
         }
+        windows_sys::Win32::UI::WindowsAndMessaging::WM_DROPFILES => {
+            let paths = read_dropped_files(wparam);
+            if !paths.is_empty() {
+                runtime::files_dropped(window, paths);
+            }
+            0
+        }
         // Windows gère les autres messages, dont la fermeture et le fond.
         _ => default_proc(),
     }
+}
+
+fn read_dropped_files(wparam: usize) -> Vec<std::path::PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::UI::Shell::{DragFinish, DragQueryFileW, HDROP};
+
+    let hdrop = wparam as HDROP;
+    if hdrop.is_null() {
+        return Vec::new();
+    }
+    // SAFETY : `hdrop` est le handle HDROP fourni par `WM_DROPFILES`, libéré par `DragFinish`.
+    let count = unsafe { DragQueryFileW(hdrop, u32::MAX, std::ptr::null_mut(), 0) };
+    let mut paths = Vec::with_capacity(count as usize);
+    for i in 0..count {
+        let len = unsafe { DragQueryFileW(hdrop, i, std::ptr::null_mut(), 0) };
+        if len == 0 {
+            continue;
+        }
+        let mut buf = vec![0u16; len as usize + 1];
+        let copied = unsafe { DragQueryFileW(hdrop, i, buf.as_mut_ptr(), buf.len() as u32) };
+        if copied > 0 {
+            paths.push(std::path::PathBuf::from(OsString::from_wide(&buf[..copied as usize])));
+        }
+    }
+    unsafe { DragFinish(hdrop) };
+    paths
 }

@@ -396,6 +396,11 @@ pub trait Application: 'static {
     fn close_requested(&mut self) -> bool {
         true
     }
+    /// Called when external files or folders are dropped onto the window from the OS
+    /// file manager. Return `true` if the view needs to be rebuilt.
+    fn files_dropped(&mut self, _paths: Vec<std::path::PathBuf>) -> bool {
+        false
+    }
     /// A zoom of the whole interface chosen by the application (a setting « Taille de
     /// l'interface »), multiplied by the scale of the display: at `1.25` on a 150 %
     /// display, everything is drawn 1.875 times larger, and the view gets
@@ -435,6 +440,7 @@ pub(crate) trait DynApplication {
     fn inbox(&self) -> Option<Arc<dyn crate::task::InboxPort>>;
     fn key(&mut self, press: crate::ui::runtime::KeyPress) -> bool;
     fn close_requested(&mut self) -> bool;
+    fn files_dropped(&mut self, paths: Vec<std::path::PathBuf>) -> bool;
     fn interface_zoom(&self) -> f32;
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     fn partial_redraw(&self) -> bool;
@@ -517,6 +523,9 @@ impl<A: Application> DynApplication for A {
     }
     fn close_requested(&mut self) -> bool {
         Application::close_requested(self)
+    }
+    fn files_dropped(&mut self, paths: Vec<std::path::PathBuf>) -> bool {
+        Application::files_dropped(self, paths)
     }
     fn interface_zoom(&self) -> f32 {
         Application::interface_zoom(self)

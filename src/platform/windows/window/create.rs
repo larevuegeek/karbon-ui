@@ -133,5 +133,7 @@ fn create_window(options: WindowOptions, path: Path) -> crate::Result<Hwnd> {
     if window.is_null() {
         return Err(last_error("CreateWindowExW"));
     }
+    // SAFETY : `window` est un HWND valide nouvellement créé.
+    unsafe { windows_sys::Win32::UI::Shell::DragAcceptFiles(window, 1) };
     Ok(window)
 }

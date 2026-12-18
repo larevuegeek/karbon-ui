@@ -72,6 +72,21 @@ pub(crate) fn close_allowed(window: Hwnd) -> bool {
     allowed
 }
 
+/// Des fichiers externes ont été déposés sur la fenêtre (`WM_DROPFILES`).
+pub(crate) fn files_dropped(window: Hwnd, paths: Vec<std::path::PathBuf>) {
+    let changed = exclusive(window, |state| {
+        let changed = state.runtime.files_dropped(paths);
+        if changed && let Err(error) = state.prepare(window) {
+            record_error(error);
+        }
+        changed
+    })
+    .unwrap_or(false);
+    if changed {
+        invalidate(window);
+    }
+}
+
 pub(crate) fn take_window_commands(window: Hwnd) -> Vec<crate::window::WindowCommand> {
     exclusive(window, |state| state.runtime.take_window_commands()).unwrap_or_default()
 }
