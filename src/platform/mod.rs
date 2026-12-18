@@ -17,6 +17,10 @@ mod backend;
 pub mod headless;
 #[cfg(target_os = "linux")]
 mod linux;
+// Menu de l'icône sous Linux : logique pure, testée aussi sur les autres systèmes.
+#[cfg(all(test, not(target_os = "linux")))]
+#[path = "linux/tray/menu/mod.rs"]
+mod linux_tray_menu;
 #[cfg(target_os = "macos")]
 mod macos;
 pub(crate) mod offscreen;

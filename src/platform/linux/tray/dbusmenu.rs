@@ -1,7 +1,8 @@
 //! Objet `/MenuBar` (interface `com.canonical.dbusmenu`, version 3) : le menu de l'icône,
-//! affiché par l'hôte. Racine d'identifiant 0, entrées numérotées par leur rang + 1 ; un
+//! affiché par l'hôte. Racine d'identifiant 0, lignes numérotées par `menu::numbers` ; un
 //! clic (`Event` ou `EventGroup`, événement `clicked`) remet `TrayEvent::MenuItem` avec
 //! l'identifiant choisi par l'application.
+use super::menu::{Value, clicked, numbers, properties as line_properties};
 use super::service::{Description, UNKNOWN_METHOD, properties_call, variant};
 use crate::{
     platform::linux::ffi::dbus::{Message, Reader, Writer},
@@ -66,18 +67,10 @@ pub(super) fn call(
             let mut reply = message.reply()?;
             {
                 let mut out = reply.writer();
-                match (entry(menu, id), name.as_str()) {
-                    (Some(TrayMenuItem::Item { label, .. }), "label") => {
-                        variant(&mut out, "s", |w| _ = w.string(&mnemonic_free(label)));
-                    }
-                    (Some(TrayMenuItem::Item { enabled, .. }), "enabled") => {
-                        variant(&mut out, "b", |w| _ = w.bool(*enabled));
-                    }
-                    (Some(TrayMenuItem::Separator), "type") => {
-                        variant(&mut out, "s", |w| _ = w.string("separator"));
-                    }
-                    _ => variant(&mut out, "s", |w| _ = w.string("")),
-                }
+                let value = line_properties(menu, id)
+                    .into_iter()
+                    .find(|(property, _)| *property == name);
+                write_value(&mut out, &value.map_or(Value::Text(String::new()), |v| v.1));
             }
             Some(reply)
         }
@@ -130,22 +123,6 @@ pub(super) fn properties(message: &Message) -> Option<Message> {
     })
 }
 
-/// Entrée d'identifiant `id` (rang + 1) ; `None` pour la racine ou un identifiant inconnu.
-pub(super) fn entry(menu: &[TrayMenuItem], id: i32) -> Option<&TrayMenuItem> {
-    menu.get(usize::try_from(id).ok()?.checked_sub(1)?)
-}
-
-/// `clicked` sur une entrée active : son identifiant d'application.
-pub(super) fn clicked(menu: &[TrayMenuItem], id: i32, event: &str, notify: &dyn Fn(TrayEvent)) {
-    if event == "clicked"
-        && let Some(TrayMenuItem::Item {
-            id, enabled: true, ..
-        }) = entry(menu, id)
-    {
-        notify(TrayEvent::MenuItem(*id));
-    }
-}
-
 /// `(ia{sv}av)` de l'entrée `parent` : la racine avec toutes les entrées, ou une entrée
 /// seule.
 fn layout(out: &mut Writer, menu: &[TrayMenuItem], parent: i32) {
@@ -153,8 +130,7 @@ fn layout(out: &mut Writer, menu: &[TrayMenuItem], parent: i32) {
     entry_properties(out, menu, parent);
     out.open(b'a', Some("v"));
     if parent == 0 {
-        for index in 0..menu.len() {
-            let id = index as i32 + 1;
+        for id in numbers(menu) {
             variant(out, "(ia{sv}av)", |w| {
                 w.open(b'r', None).i32(id);
                 entry_properties(w, menu, id);
@@ -167,31 +143,22 @@ fn layout(out: &mut Writer, menu: &[TrayMenuItem], parent: i32) {
     out.close();
 }
 
-/// `a{sv}` de l'entrée `id` (racine : sous-menu).
+/// `a{sv}` de la ligne `id` (racine : sous-menu).
 fn entry_properties(out: &mut Writer, menu: &[TrayMenuItem], id: i32) {
     out.open(b'a', Some("{sv}"));
-    let mut property = |name: &str, signature: &str, write: &dyn Fn(&mut Writer)| {
+    for (name, value) in line_properties(menu, id) {
         out.open(b'e', None).string(name);
-        variant(out, signature, write);
+        write_value(out, &value);
         out.close();
-    };
-    match entry(menu, id) {
-        None if id == 0 => property("children-display", "s", &|w| _ = w.string("submenu")),
-        Some(TrayMenuItem::Item { label, enabled, .. }) => {
-            let label = mnemonic_free(label);
-            property("label", "s", &|w| _ = w.string(&label));
-            property("enabled", "b", &|w| _ = w.bool(*enabled));
-            property("visible", "b", &|w| _ = w.bool(true));
-        }
-        Some(TrayMenuItem::Separator) => property("type", "s", &|w| _ = w.string("separator")),
-        None => {}
     }
     out.close();
 }
 
-/// Texte affiché tel quel : `_` marque un raccourci clavier dans dbusmenu, il est doublé.
-pub(super) fn mnemonic_free(label: &str) -> String {
-    label.replace('_', "__")
+fn write_value(out: &mut Writer, value: &Value) {
+    match value {
+        Value::Text(text) => variant(out, "s", |w| _ = w.string(text)),
+        Value::Flag(flag) => variant(out, "b", |w| _ = w.bool(*flag)),
+    }
 }
 
 /// Tableau `ai`.

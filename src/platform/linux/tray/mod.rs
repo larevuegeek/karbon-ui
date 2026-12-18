@@ -11,6 +11,7 @@
 //! (fenêtre fermée, icône retirée) libère le nom : l'hôte retire l'icône.
 mod dbusmenu;
 mod item;
+mod menu;
 mod pixmap;
 mod service;
 

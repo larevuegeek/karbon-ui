@@ -24,7 +24,7 @@ pub enum Installation {
 impl Installation {
     /// The current process's installation.
     pub fn current() -> Self {
-        let Ok(exe) = std::env::current_exe() else {
+        let Ok(exe) = crate::program::current() else {
             return Self::Unsupported("the executable's path is unknown".into());
         };
         if development_build(&exe) {

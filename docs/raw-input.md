@@ -220,6 +220,7 @@ column("view", [])
   position dans la fenêtre et dans l'élément. Le gestionnaire rend un message pour
   accepter (curseur « copier »), `None` pour refuser (les ancêtres, sinon le curseur
   interdit) ; l'élément quitté reçoit `Leave`.
+- Dans un gabarit : `onfiledrop={|drop: &FileDropEvent| …}`, même fermeture.
 - Sous Windows, la fenêtre s'inscrit comme cible OLE (`RegisterDragDrop`, `IDropTarget`
   en `#[implement]`, chemins lus de `CF_HDROP`) **seulement** quand un tel gestionnaire a
   été posé sur son fil : une application qui n'en pose pas ne s'inscrit jamais. Code :

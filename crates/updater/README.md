@@ -134,7 +134,8 @@ pair a new version number with an old, correctly signed package.
 | Linux | `Rpm` | `.rpm` | `pkexec rpm -U`, restarts the app |
 | any | `Unsupported` | — | Flatpak and Snap (their store updates the app), development builds (run from a Cargo `target` folder), programs not installed by a package: `install` returns `Error::Unsupported` |
 
-On macOS and Linux the restart waits until the current process has exited. On Windows the
+On macOS and Linux the restart waits until the current process has exited; if the program
+cannot be run by then, a line on the application's standard error says so. On Windows the
 installer does it: an NSIS installer must accept the arguments above, like the installer
 template of the Tauri bundler does (`/P` passive, `/UPDATE`, `/R` restart, `/ARGS`
 followed by the arguments to restart the application with).
@@ -144,7 +145,8 @@ followed by the arguments to restart the application with).
 `Error::Network` (endpoint unreachable, error status), `Error::Manifest` (unreadable
 answer), `Error::NoPackage` (no package for this platform), `Error::Signature`,
 `Error::Unsupported`, `Error::Io`, `Error::Install`. A failed installation leaves the
-installed application as it was.
+installed application as it was. `Error::Restart`: the update is installed, but the
+application has to be opened by hand.
 
 ## Dependencies
 

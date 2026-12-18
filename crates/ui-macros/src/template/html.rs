@@ -243,6 +243,7 @@ pub fn events(kind: Kind, input: Option<&str>) -> Vec<&'static str> {
         "onfocus",
         "ondblclick",
         "onpan",
+        "onfiledrop",
     ]);
     list
 }
@@ -263,6 +264,7 @@ pub const EVENTS: &[&str] = &[
     "onfocus",
     "ondblclick",
     "onpan",
+    "onfiledrop",
     "onrange",
 ];
 /// Attributs communs acceptés sur tout élément bloc.

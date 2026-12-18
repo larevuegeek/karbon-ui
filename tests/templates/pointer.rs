@@ -1,9 +1,12 @@
-//! Molette (`onwheel`) et parties exclues d'une zone de déplacement de fenêtre
-//! (`data-no-drag`) écrites dans un gabarit, comme le micro-lecteur de RustMusic.
+//! Molette (`onwheel`), parties exclues d'une zone de déplacement de fenêtre
+//! (`data-no-drag`) et fichiers déposés (`onfiledrop`) écrits dans un gabarit.
 use karbon_ui::{
     platform::headless::HeadlessApp,
     ui::prelude::*,
-    ui::{runtime::WheelEvent, scene::PointF},
+    ui::{
+        runtime::{FileDropEvent, FileDropPhase, WheelEvent},
+        scene::PointF,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,4 +75,48 @@ fn onwheel_turns_the_wheel_into_messages_unless_the_handler_declines() {
     .unwrap();
     app.scroll("top", 0., -100.).unwrap();
     assert_eq!(app.app().volume, 0, "gestionnaire qui rend None : rien");
+}
+
+/// Une page qui prend les dossiers déposés ; son bouton ne les prend pas.
+#[derive(Default)]
+struct Inbox(Vec<(FileDropPhase, usize)>);
+
+impl Application for Inbox {
+    type Message = (FileDropPhase, usize);
+    fn view(&self, _: &ViewContext) -> Element {
+        ui! {
+            <div id="page" style="width:200px; height:100px"
+                 onfiledrop={|drop: &FileDropEvent| (drop.paths.len() < 3).then(|| (drop.phase, drop.paths.len()))}>
+                <button id="save" style="width:100px; height:40px" onclick={(FileDropPhase::Leave, 0)}>Save</button>
+            </div>
+        }
+    }
+    fn update(&mut self, message: Self::Message) -> bool {
+        self.0.push(message);
+        true
+    }
+}
+
+#[test]
+fn onfiledrop_takes_the_files_dragged_over_the_element_and_its_children() {
+    let mut app = HeadlessApp::new(Inbox::default()).unwrap();
+    let at = PointF { x: 20., y: 20. };
+    let files = ["C:/a.flac", "C:/b.flac", "C:/c.flac"].map(std::path::PathBuf::from);
+    assert!(
+        app.drag_files(FileDropPhase::Over, &files[..2], at)
+            .unwrap()
+    );
+    app.drag_files(FileDropPhase::Leave, &files[..2], at)
+        .unwrap();
+    assert!(
+        app.drag_files(FileDropPhase::Drop, &files[..1], at)
+            .unwrap()
+    );
+    assert!(!app.drag_files(FileDropPhase::Drop, &files, at).unwrap());
+    let expected = [
+        (FileDropPhase::Over, 2),
+        (FileDropPhase::Leave, 2),
+        (FileDropPhase::Drop, 1),
+    ];
+    assert_eq!(app.app().0, expected);
 }

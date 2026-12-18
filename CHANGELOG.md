@@ -1,5 +1,20 @@
 # Changements
 
+## 0.3.51
+
+- **Menu de l'icône de barre système sous Linux** : les entrées ne sont plus grisées sous
+  GNOME (extension AppIndicator) ni ailleurs ; chaque ligne garde un numéro fixe et ses
+  propriétés sont toujours données en entier (RustMusic #113). Logique du menu testée sur
+  tous les systèmes.
+- **`onfiledrop` dans les gabarits** : `onfiledrop={|drop: &FileDropEvent| …}` sur tout
+  élément, comme `on_file_drop` en code (Windows seulement, RustMusic #116).
+- **karbon-updater** : après une mise à jour .deb, .rpm ou AppImage, la relance, la
+  réinstallation et le lancement au démarrage visent le nouveau programme (chemin
+  « (deleted) » de Linux corrigé, l'AppImage elle-même plutôt que son dossier temporaire).
+  Nouvelle erreur `Error::Restart` : la mise à jour est installée mais l'application doit
+  être rouverte à la main ; une relance impossible est écrite sur la sortie d'erreur
+  (RustMusic #114).
+
 ## 0.3.50
 
 - **`Application::view_rejected`** : une vue refusée (plus de 50 000 éléments, deux

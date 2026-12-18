@@ -109,7 +109,8 @@ impl Package {
     ///
     /// [`Error::Unsupported`] when this installation cannot update itself (see
     /// [`Installation`]), [`Error::Install`] or [`Error::Io`] when installing fails; the
-    /// installed application is then left as it was.
+    /// installed application is then left as it was. [`Error::Restart`] when the update is
+    /// installed but the restart cannot be scheduled.
     pub fn install(self) -> Result<(), Error> {
         crate::install::install(&self.path, &Installation::current())
     }

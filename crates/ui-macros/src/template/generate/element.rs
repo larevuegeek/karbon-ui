@@ -279,6 +279,10 @@ impl Generator {
             let handler = self.message(a)?;
             post += &format!("__ui_el=__ui_el.on_pan({handler});");
         }
+        if let Some(a) = e.attr("onfiledrop") {
+            let handler = self.message(a)?;
+            post += &format!("__ui_el=__ui_el.on_file_drop({handler});");
+        }
         if e.attr("data-pan-frame").is_some() {
             post += "__ui_el=__ui_el.pan_frame();";
         }

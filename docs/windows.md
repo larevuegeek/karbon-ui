@@ -393,13 +393,15 @@ compilation ou du paquet :
   d'identifiant.
 - Linux : `platform/linux/tray/` : un thread et une connexion privée au bus de session
   par icône (`service.rs`) ; nom `org.kde.StatusNotifierItem-<pid>-<n>`, objets
-  `/StatusNotifierItem` (`item.rs`) et `/MenuBar` (`dbusmenu.rs`, version 3), inscription
+  `/StatusNotifierItem` (`item.rs`) et `/MenuBar` (`dbusmenu.rs`, version 3 ; numéro et
+  propriétés des lignes : `menu/`, un numéro ne change jamais de rôle), inscription
   auprès du gardien et de nouveau à son retour (`NameOwnerChanged`). Clics remis par un
   canal et le réveil de la boucle, livrés par `Session::tasks`. Images en ARGB à alpha
   droit (`pixmap.rs`), aussi pour `_NET_WM_ICON` (`x11/window/top_level.rs`).
 - Tests : `platform/windows/tests/tray.rs` (fenêtre cachée : icônes posées aux deux
   tailles, conversion des pixels, clics remis à l'application ; l'icône n'est pas ajoutée
-  au vrai Shell), `platform/linux/tray/tests.rs` (pixels, identifiants du menu).
+  au vrai Shell), `platform/linux/tray/tests.rs` (pixels),
+  `platform/linux/tray/menu/tests.rs` (menu, sur tous les systèmes).
   Essayé à la main sous Windows 11 (exemple `tray_icon`, RustMusic). macOS et Linux :
   compilés et vérifiés par clippy depuis Windows, **pas encore essayés** sur un Mac ni sur
   un bureau Linux ; à faire avec l'exemple `tray_icon` (clic principal, clic secondaire,

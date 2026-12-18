@@ -30,12 +30,14 @@
 //! them.
 // Organisation : `updater.rs` (vérification), `update.rs` (téléchargement), `install/`
 // (installation par plateforme), `installation.rs` (comment l'application a été installée),
-// `manifest.rs` et `json.rs` (réponse du serveur), `signature.rs`, `version.rs`, `error.rs`.
+// `program.rs` (chemin du programme en cours), `manifest.rs` et `json.rs` (réponse du
+// serveur), `signature.rs`, `version.rs`, `error.rs`.
 mod error;
 mod install;
 mod installation;
 mod json;
 mod manifest;
+mod program;
 mod signature;
 mod update;
 mod updater;

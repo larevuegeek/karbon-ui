@@ -21,6 +21,9 @@ pub enum Error {
     Io(std::io::Error),
     /// The installer or the system tool that installs the package failed.
     Install(String),
+    /// The update is installed, but the application cannot be restarted: it has to be
+    /// opened by hand.
+    Restart(String),
 }
 
 impl fmt::Display for Error {
@@ -39,6 +42,10 @@ impl fmt::Display for Error {
             Self::Unsupported(reason) => write!(f, "self-update unavailable: {reason}"),
             Self::Io(error) => write!(f, "update failed: {error}"),
             Self::Install(reason) => write!(f, "installation failed: {reason}"),
+            Self::Restart(reason) => write!(
+                f,
+                "the update is installed, but the application could not be restarted: {reason}"
+            ),
         }
     }
 }

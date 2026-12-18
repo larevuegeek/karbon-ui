@@ -11,23 +11,25 @@ use std::{
 };
 
 pub(crate) fn install(package: &Path, installation: &Installation) -> Result<(), Error> {
+    // Lu avant l'installation : le paquet remplace le fichier du programme en cours.
+    let current = crate::program::current()?;
     let program = match installation {
         Installation::AppImage(image) => {
             replace_appimage(package, image)?;
-            image.clone().into_os_string()
+            image.clone()
         }
         Installation::Deb => {
             privileged("dpkg", "-i", package)?;
-            std::env::current_exe()?.into_os_string()
+            current
         }
         Installation::Rpm => {
             privileged("rpm", "-U", package)?;
-            std::env::current_exe()?.into_os_string()
+            current
         }
         Installation::Unsupported(reason) => return Err(Error::Unsupported(reason.clone())),
         _ => return Err(Error::Unsupported("unknown Linux installation".into())),
     };
-    relaunch::after_exit(program, relaunch::current_arguments())
+    relaunch::after_exit(program.into_os_string(), relaunch::current_arguments())
 }
 
 /// `pkexec <outil> <option> <paquet>` : le bureau demande le mot de passe.
