@@ -227,3 +227,61 @@ fn the_local_time_is_a_valid_date() {
     assert!((1..=12).contains(&now.month) && (1..=31).contains(&now.day));
     assert!(now.hour < 24 && now.minute < 60 && now.year >= 2024);
 }
+
+#[test]
+fn russian_formats_media_and_calendar_values() {
+    let ru = Locale::parse("RU_ru.UTF-8");
+    assert_eq!(ru, Locale::Russian);
+    assert_eq!(Locale::parse("ru-RU"), ru);
+    assert_eq!(ru.tag(), "ru");
+    assert!(Locale::ALL.contains(&ru));
+    assert_eq!(ru.number(-1_234_567), "-1\u{a0}234\u{a0}567");
+    assert_eq!(ru.decimal(44.1, 1), "44,1");
+    assert_eq!(ru.bytes(1_572_864), "1,5 МБ");
+    assert_eq!(ru.duration(10_980.), "3 ч 03 мин");
+    assert_eq!(ru.duration(25. * 86_400. + 6. * 3600.), "25 дн. 6 ч");
+    let date = DateTime {
+        year: 2026,
+        month: 11,
+        day: 7,
+        hour: 4,
+        minute: 20,
+    };
+    assert_eq!(ru.format_date_time(date), "7 нояб. 2026 г., 04:20");
+    assert_eq!(
+        ru.format_date_time(DateTime { month: 5, ..date }),
+        "7 мая 2026 г., 04:20"
+    );
+}
+
+#[test]
+fn russian_elapsed_time_handles_teens_and_compound_numbers() {
+    let ru = Locale::Russian;
+    assert_eq!(ru.plural(-21), Plural::One);
+    assert_eq!(ru.plural(111), Plural::Other);
+    assert_eq!(ru.plural(i64::MIN), Plural::Other);
+    assert_eq!(ru.relative_time_short(1), "только что");
+    assert_eq!(ru.relative_time_short(3600), "1 ч назад");
+    const DAY: i64 = 86_400;
+    for (seconds, expected) in [
+        (0, "сейчас"),
+        (60, "1 минуту назад"),
+        (2 * 60, "2 минуты назад"),
+        (11 * 60, "11 минут назад"),
+        (14 * 60, "14 минут назад"),
+        (21 * 60, "21 минуту назад"),
+        (-22 * 60, "22 минуты назад"),
+        (4 * 3600, "4 часа назад"),
+        (5 * 3600, "5 часов назад"),
+        (DAY, "вчера"),
+        (2 * DAY, "2 дня назад"),
+        (21 * DAY, "21 день назад"),
+        (60 * DAY, "2 месяца назад"),
+        (360 * DAY, "12 месяцев назад"),
+        (365 * DAY, "1 год назад"),
+        (3 * 365 * DAY, "3 года назад"),
+        (11 * 365 * DAY, "11 лет назад"),
+    ] {
+        assert_eq!(ru.relative_time(seconds), expected);
+    }
+}

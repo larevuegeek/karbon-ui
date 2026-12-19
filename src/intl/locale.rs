@@ -24,17 +24,20 @@ pub enum Locale {
     Italian,
     /// Simplified Chinese (`9,440`, `2026年11月7日 04:20`).
     Chinese,
+    /// Russian (`9 440`, `7 нояб. 2026 г., 04:20`).
+    Russian,
 }
 
 impl Locale {
     /// Every supported locale.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::English,
         Self::French,
         Self::German,
         Self::Spanish,
         Self::Italian,
         Self::Chinese,
+        Self::Russian,
     ];
     /// Locale of a language tag: `"fr"`, `"fr-CA"`, `"de_DE.UTF-8"`… The language part
     /// decides; an unsupported language gives [`Locale::English`].
@@ -58,6 +61,7 @@ impl Locale {
             "es" => Self::Spanish,
             "it" => Self::Italian,
             "zh" => Self::Chinese,
+            "ru" => Self::Russian,
             _ => Self::English,
         }
     }
@@ -70,6 +74,7 @@ impl Locale {
             Self::Spanish => "es",
             Self::Italian => "it",
             Self::Chinese => "zh",
+            Self::Russian => "ru",
         }
     }
     pub(super) fn data(self) -> &'static Data {
@@ -80,6 +85,7 @@ impl Locale {
             Self::Spanish => &SPANISH,
             Self::Italian => &ITALIAN,
             Self::Chinese => &CHINESE,
+            Self::Russian => &RUSSIAN,
         }
     }
     fn index(self) -> u8 {
@@ -275,3 +281,40 @@ const CHINESE: Data = Data {
     byte_units: ["B", "KB", "MB", "GB", "TB"],
     zero_is_singular: false,
 };
+const RUSSIAN: Data = Data {
+    group: "\u{a0}",
+    decimal: ',',
+    min_grouping: 4,
+    duration_units: ["дн.", "ч", "мин"],
+    ago: "{} назад",
+    now: "сейчас",
+    yesterday: "вчера",
+    units: [
+        ("минуту", "минут"),
+        ("час", "часов"),
+        ("день", "дней"),
+        ("месяц", "месяцев"),
+        ("год", "лет"),
+    ],
+    just_now: "только что",
+    short_units: ["мин", "ч", "дн."],
+    months: [
+        "янв.",
+        "февр.",
+        "мар.",
+        "апр.",
+        "мая",
+        "июн.",
+        "июл.",
+        "авг.",
+        "сент.",
+        "окт.",
+        "нояб.",
+        "дек.",
+    ],
+    byte_units: ["Б", "КБ", "МБ", "ГБ", "ТБ"],
+    zero_is_singular: false,
+};
+
+// Formes russes pour 2 à 4, 22 à 24, etc., dans l'ordre de `Data::units`.
+pub(super) const RUSSIAN_FEW: [&str; 5] = ["минуты", "часа", "дня", "месяца", "года"];

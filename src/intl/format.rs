@@ -147,6 +147,8 @@ impl Locale {
         let (one, other) = data.units[unit];
         let word = if self.plural(n) == Plural::One {
             one
+        } else if self == Self::Russian && matches!(n % 10, 2..=4) && !matches!(n % 100, 12..=14) {
+            super::locale::RUSSIAN_FEW[unit]
         } else {
             other
         };
@@ -179,6 +181,7 @@ impl Locale {
     pub fn plural(self, count: i64) -> Plural {
         match count.unsigned_abs() {
             1 => Plural::One,
+            n if self == Self::Russian && n % 10 == 1 && n % 100 != 11 => Plural::One,
             0 if self.data().zero_is_singular => Plural::One,
             _ => Plural::Other,
         }

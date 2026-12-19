@@ -1,9 +1,9 @@
 # Traductions, nombres, tailles, durées et dates selon la langue (`karbon_ui::intl`)
 
-L'équivalent de l'API `Intl` du navigateur et d'un `$t` d'i18next pour les six langues
-intégrées (anglais, français, allemand, espagnol, italien, chinois simplifié) : traductions de
-l'application, séparateurs des nombres, tailles de fichier, durées, temps écoulé, dates
-à l'heure locale et pluriel. Sans crate tierce : l'heure locale vient du système
+Le module propose l'équivalent de l'API `Intl` du navigateur et d'un `$t` d'i18next en
+anglais, français, allemand, espagnol, italien, chinois simplifié et russe. Il gère les
+traductions de l'application, les séparateurs des nombres, les tailles de fichier, les
+durées, le temps écoulé, les dates à l'heure locale et le pluriel. L'heure locale vient du système
 (`SystemTimeToTzSpecificLocalTime` sous Windows, `localtime_r` sous macOS et Linux, UTC
 ailleurs), les fichiers JSON sont lus par le lecteur interne de karbon-ui.
 
@@ -38,8 +38,9 @@ employer dans les tests.
 `DateTime::utc` donnent la date du calendrier, `Locale::format_date_time` la met en forme.
 
 `bytes` compte en multiples de 1 024, comme les gestionnaires de fichiers : une décimale
-sous 10, des entiers au-dessus (« 9,5 Ko », « 12 Mo », « 1 To »). Unités : `o`, `Ko`,
-`Mo`, `Go`, `To` en français, `B`, `KB`, `MB`, `GB`, `TB` ailleurs.
+sous 10, des entiers au-dessus (« 9,5 Ko », « 12 Mo », « 1 To »). Les unités sont
+`o`, `Ko`, `Mo`, `Go`, `To` en français, `Б`, `КБ`, `МБ`, `ГБ`, `ТБ` en russe et
+`B`, `KB`, `MB`, `GB`, `TB` ailleurs.
 
 ## Traductions
 
@@ -81,12 +82,19 @@ intl::t_count(9440, "home.track_one", "home.tracks_n"); // "9 440 titres"
 
 ## Limites
 
-- Six langues ; une autre donne l'anglais. Le chinois (`zh`) est le chinois simplifié
+- Pour les langues non prises en charge, le module utilise l'anglais. Le chinois
+  (`zh`) est le chinois simplifié
   (`2026年11月7日 16:05`, `3 分钟前`, `3 小时 05 分钟`). Les formats suivent les styles « medium »
   (date) et « short » (heure) de CLDR, en anglais ceux des États-Unis (AM/PM).
 - Le temps relatif est toujours au passé (« il y a … ») et arrondi comme
   `Intl.RelativeTimeFormat` : minutes sous l'heure, heures sous le jour, jours sous
   30 jours, mois sous l'année, puis années.
-- Deux formes de pluriel (`one`, `other`), suffisantes pour les six langues ; pas de
-  devises ni de pourcentages : `decimal` et les traductions de l'application les
-  composent.
+- Les traductions de l'application ont deux formes de pluriel (`one`, `other`).
+  En russe (`ru`), les nombres terminés par 1, sauf ceux terminés par 11, prennent
+  le singulier. Prévoir `{n}` au singulier (« {n} трек ») et une formulation
+  neutre pour les autres nombres (« Треков: {n} »). Si le singulier est fixe
+  (« 1 трек »), `t_count` utilise la forme générale pour 21, 31, etc.
+  Le temps relatif distingue les trois formes (« 1 минуту назад », « 2 минуты назад »,
+  « 5 минут назад »).
+- Les devises et les pourcentages se composent avec `decimal` et les traductions
+  de l'application.
