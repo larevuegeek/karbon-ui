@@ -67,11 +67,39 @@ pub fn t_with(key: &str, values: &[(&str, &str)]) -> String {
 /// assert_eq!(intl::t_count(9440, "track_one", "tracks_n"), "9,440 tracks");
 /// assert_eq!(intl::t_count(1, "track_one", "tracks_n"), "1 track");
 /// ```
+///
+/// Russian also uses the singular for counts such as 21. Include `{n}` in the
+/// singular translation. A fixed singular such as "1 трек" falls back to the
+/// general form for these counts. Use a neutral label for the general form.
+///
+/// ```
+/// use karbon_ui::intl::{self, Catalog, Locale};
+///
+/// let mut catalog = Catalog::new();
+/// catalog.add(Locale::Russian, r#"{"one":"{n} трек","fixed":"1 трек","more":"Треков: {n}"}"#).unwrap();
+/// intl::set_catalog(catalog);
+/// intl::set_locale(Locale::Russian);
+/// assert_eq!(intl::t_count(1, "fixed", "more"), "1 трек");
+/// assert_eq!(intl::t_count(21, "one", "more"), "21 трек");
+/// assert_eq!(intl::t_count(21, "fixed", "more"), "Треков: 21");
+/// assert_eq!(intl::t_count(11, "one", "more"), "Треков: 11");
+/// # intl::set_locale(Locale::English);
+/// ```
 pub fn t_count(count: i64, one: &str, other: &str) -> String {
-    let key = if plural(count) == Plural::One {
-        one
+    let text = if plural(count) == Plural::One {
+        let singular = t(one);
+        // En russe, le singulier vaut aussi pour 21, 31… Éviter d'afficher
+        // « 1 » à la place du nombre réel si le catalogue l'a écrit en dur.
+        if locale() == super::Locale::Russian
+            && count.unsigned_abs() != 1
+            && !singular.contains("{n}")
+        {
+            t(other)
+        } else {
+            singular
+        }
     } else {
-        other
+        t(other)
     };
-    t_with(key, &[("n", &number(count))])
+    text.replace("{n}", &number(count))
 }
