@@ -8,7 +8,11 @@ use super::super::{
     present::runtime,
 };
 use crate::ui::{geometry::Point, runtime::FileDropPhase, scene::PointF};
-use std::{cell::RefCell, path::PathBuf, sync::Arc};
+use std::{
+    cell::RefCell,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
 use windows::{
     Win32::{
         Foundation::{HWND, POINTL},
@@ -40,8 +44,8 @@ pub(crate) fn ensure(window: Hwnd) {
     }
     REGISTERED.with(|r| r.borrow_mut().push(window));
     let target: IDropTarget = DropTarget {
-        window,
-        paths: RefCell::new(Arc::from(Vec::new())),
+        window: window as usize,
+        paths: Mutex::new(Arc::from(Vec::new())),
     }
     .into();
     // SAFETY : OLE est initialisé sur le fil de la fenêtre (déjà en appartement unique :
@@ -54,19 +58,32 @@ pub(crate) fn ensure(window: Hwnd) {
 }
 
 /// La cible de dépôt d'une fenêtre : les chemins du glisser en cours.
+///
+/// OLE l'appelle toujours sur le fil de la fenêtre, mais `#[implement]` exige
+/// `Send + Sync` (windows 0.101) : la fenêtre est gardée comme adresse et les chemins
+/// sous un verrou, jamais disputé.
 #[implement(IDropTarget, Agile = false)]
 struct DropTarget {
-    window: Hwnd,
-    paths: RefCell<Arc<[PathBuf]>>,
+    window: usize,
+    paths: Mutex<Arc<[PathBuf]>>,
 }
 
 impl DropTarget {
+    fn window(&self) -> Hwnd {
+        self.window as Hwnd
+    }
+
+    /// Chemins du glisser en cours (verrou tolérant à l'empoisonnement).
+    fn paths(&self) -> std::sync::MutexGuard<'_, Arc<[PathBuf]>> {
+        self.paths.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Donne au runtime une étape du glisser à `pt` (écran) ; l'effet à montrer.
     fn deliver(&self, phase: FileDropPhase, pt: &POINTL) -> DROPEFFECT {
-        let paths = Arc::clone(&self.paths.borrow());
-        let position = screen_to_client(self.window, Point { x: pt.x, y: pt.y })
+        let paths = Arc::clone(&self.paths());
+        let position = screen_to_client(self.window(), Point { x: pt.x, y: pt.y })
             .map(|p| {
-                let factor = scale(self.window);
+                let factor = scale(self.window());
                 PointF {
                     x: p.x as f32 / factor,
                     y: p.y as f32 / factor,
@@ -74,7 +91,7 @@ impl DropTarget {
             })
             .unwrap_or(PointF { x: -1., y: -1. });
         let mut accepted = false;
-        let result = runtime::raw_input(self.window, false, |ui| {
+        let result = runtime::raw_input(self.window(), false, |ui| {
             accepted = ui.file_drag(phase, &paths, position);
             crate::ui::runtime::EventResult {
                 repaint: true,
@@ -82,7 +99,7 @@ impl DropTarget {
             }
         });
         if result.repaint {
-            invalidate(self.window);
+            invalidate(self.window());
         }
         if accepted {
             DROPEFFECT_COPY
@@ -100,7 +117,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
         pt: &POINTL,
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
-        *self.paths.borrow_mut() = data.as_ref().map(paths_of).unwrap_or_default().into();
+        *self.paths() = data.as_ref().map(paths_of).unwrap_or_default().into();
         let shown = self.deliver(FileDropPhase::Over, pt);
         // SAFETY : pointeur d'effet fourni par OLE, valide le temps de l'appel.
         unsafe { set(effect, shown) };
@@ -121,7 +138,7 @@ impl IDropTarget_Impl for DropTarget_Impl {
 
     fn DragLeave(&self) -> windows::core::Result<()> {
         self.deliver(FileDropPhase::Leave, &POINTL { x: -1, y: -1 });
-        *self.paths.borrow_mut() = Arc::from(Vec::new());
+        *self.paths() = Arc::from(Vec::new());
         Ok(())
     }
 
@@ -133,10 +150,10 @@ impl IDropTarget_Impl for DropTarget_Impl {
         effect: *mut DROPEFFECT,
     ) -> windows::core::Result<()> {
         if let Some(data) = data.as_ref() {
-            *self.paths.borrow_mut() = paths_of(data).into();
+            *self.paths() = paths_of(data).into();
         }
         let shown = self.deliver(FileDropPhase::Drop, pt);
-        *self.paths.borrow_mut() = Arc::from(Vec::new());
+        *self.paths() = Arc::from(Vec::new());
         // SAFETY : voir DragEnter.
         unsafe { set(effect, shown) };
         Ok(())

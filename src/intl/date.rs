@@ -58,7 +58,7 @@ impl Locale {
     /// assert_eq!(Locale::English.format_date_time(date), "Nov 7, 2026, 4:20 AM");
     /// ```
     pub fn format_date_time(self, d: DateTime) -> String {
-        let month = self.data().months[usize::from(d.month.clamp(1, 12) - 1)];
+        let month = self.data().months[month_index(d)];
         let (day, year, hour, minute) = (d.day, d.year, d.hour, d.minute);
         match self {
             Self::English => {
@@ -76,8 +76,68 @@ impl Locale {
                 format!("{day} {month} {year}, {hour:02}:{minute:02}")
             }
             Self::Chinese => format!("{year}年{month}{day}日 {hour:02}:{minute:02}"),
+            Self::Russian => format!("{day} {month} {year} г., {hour:02}:{minute:02}"),
         }
     }
+    /// Date in the computer's time zone, in the locale's long date style:
+    /// `November 7, 2026`, `7 novembre 2026`, `7 ноября 2026 г.`.
+    pub fn date(self, time: SystemTime) -> String {
+        self.format_date(DateTime::local(time))
+    }
+    /// [`date`](Self::date) of a date already converted (the time of day is ignored).
+    ///
+    /// ```
+    /// use karbon_ui::intl::{DateTime, Locale};
+    ///
+    /// let date = DateTime { year: 2026, month: 12, day: 5, hour: 4, minute: 20 };
+    /// assert_eq!(Locale::English.format_date(date), "December 5, 2026");
+    /// assert_eq!(Locale::Russian.format_date(date), "5 декабря 2026 г.");
+    /// ```
+    pub fn format_date(self, d: DateTime) -> String {
+        let month = self.data().months_long[month_index(d)];
+        let (day, year) = (d.day, d.year);
+        match self {
+            Self::English => format!("{month} {day}, {year}"),
+            Self::German => format!("{day}. {month} {year}"),
+            Self::Spanish => format!("{day} de {month} de {year}"),
+            Self::French | Self::Italian => format!("{day} {month} {year}"),
+            Self::Chinese => format!("{year}年{month}{day}日"),
+            Self::Russian => format!("{day} {month} {year} г."),
+        }
+    }
+    /// Month and year in the computer's time zone: `November 2026`, `novembre 2026`,
+    /// `ноябрь 2026 г.`.
+    pub fn month_year(self, time: SystemTime) -> String {
+        self.format_month_year(DateTime::local(time))
+    }
+    /// [`month_year`](Self::month_year) of a date already converted (the day and the
+    /// time are ignored). The month is the one named alone, in Russian the nominative
+    /// (`декабрь`), where [`format_date`](Self::format_date) uses the genitive
+    /// (`5 декабря`).
+    ///
+    /// ```
+    /// use karbon_ui::intl::{DateTime, Locale};
+    ///
+    /// let date = DateTime { year: 2026, month: 12, day: 5, hour: 4, minute: 20 };
+    /// assert_eq!(Locale::French.format_month_year(date), "décembre 2026");
+    /// assert_eq!(Locale::Russian.format_month_year(date), "декабрь 2026 г.");
+    /// ```
+    pub fn format_month_year(self, d: DateTime) -> String {
+        let data = self.data();
+        let month = data.months_alone.unwrap_or(data.months_long)[month_index(d)];
+        let year = d.year;
+        match self {
+            Self::Spanish => format!("{month} de {year}"),
+            Self::Chinese => format!("{year}年{month}"),
+            Self::Russian => format!("{month} {year} г."),
+            _ => format!("{month} {year}"),
+        }
+    }
+}
+
+/// Rang du mois dans les tables, `0..12`.
+fn month_index(d: DateTime) -> usize {
+    usize::from(d.month.clamp(1, 12) - 1)
 }
 
 /// Secondes depuis l'époque Unix, négatives avant 1970.

@@ -55,8 +55,8 @@ impl Cache {
                 }
                 .check("CreateGradientStopCollection")?;
                 let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
-                    startPoint: Vector2 { X: 0., Y: 0. },
-                    endPoint: Vector2 { X: 1., Y: 0. },
+                    startPoint: Vector2 { x: 0., y: 0. },
+                    endPoint: Vector2 { x: 1., y: 0. },
                 };
                 // SAFETY: cible et collection valides ; propriétés lues pendant l'appel.
                 let brush = unsafe { target.CreateLinearGradientBrush(&props, None, &collection) }
@@ -81,12 +81,12 @@ impl Cache {
             (rect.top + rect.bottom) * 0.5,
         );
         let start = Vector2 {
-            X: x - c * extent,
-            Y: y - s * extent,
+            x: x - c * extent,
+            y: y - s * extent,
         };
         let end = Vector2 {
-            X: x + c * extent,
-            Y: y + s * extent,
+            x: x + c * extent,
+            y: y + s * extent,
         };
         // SAFETY: pinceau valide, possédé par le cache.
         unsafe {

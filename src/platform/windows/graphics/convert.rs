@@ -24,26 +24,26 @@ pub(super) fn rect_f(r: RectF) -> D2D_RECT_F {
     }
 }
 pub(super) fn vector(p: PointF) -> Vector2 {
-    Vector2 { X: p.x, Y: p.y }
+    Vector2 { x: p.x, y: p.y }
 }
 pub(super) fn matrix(a: Affine) -> Matrix3x2 {
     Matrix3x2 {
-        M11: a.m11,
-        M12: a.m12,
-        M21: a.m21,
-        M22: a.m22,
-        M31: a.dx,
-        M32: a.dy,
+        m11: a.m11,
+        m12: a.m12,
+        m21: a.m21,
+        m22: a.m22,
+        m31: a.dx,
+        m32: a.dy,
     }
 }
 pub(super) fn affine(m: Matrix3x2) -> Affine {
     Affine {
-        m11: m.M11,
-        m12: m.M12,
-        m21: m.M21,
-        m22: m.M22,
-        dx: m.M31,
-        dy: m.M32,
+        m11: m.m11,
+        m12: m.m12,
+        m21: m.m21,
+        m22: m.m22,
+        dx: m.m31,
+        dy: m.m32,
     }
 }
 pub(super) fn rounded(rect: RectF, radius: f32) -> D2D1_ROUNDED_RECT {

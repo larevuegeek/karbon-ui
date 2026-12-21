@@ -46,6 +46,14 @@ pub fn seconds_since(then: SystemTime) -> i64 {
 pub fn date_time(time: SystemTime) -> String {
     locale().date_time(time)
 }
+/// [`Locale::date`] in the current locale and the computer's time zone.
+pub fn date(time: SystemTime) -> String {
+    locale().date(time)
+}
+/// [`Locale::month_year`] in the current locale and the computer's time zone.
+pub fn month_year(time: SystemTime) -> String {
+    locale().month_year(time)
+}
 /// [`Locale::plural`] in the current locale.
 pub fn plural(count: i64) -> Plural {
     locale().plural(count)

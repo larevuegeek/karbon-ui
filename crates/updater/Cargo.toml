@@ -13,14 +13,14 @@ categories = ["gui"]
 [dependencies]
 # HTTPS : rustls et les racines de Mozilla, sans compression ni JSON (accord du
 # propriétaire du 2026-11-14 ; le manifeste est lu par `json.rs`).
-ureq = { version = "3.4", default-features = false, features = ["rustls"] }
+ureq = { version = ">=3.4, <3.6", default-features = false, features = ["rustls"] }
 # Signatures minisign (Ed25519), le format des clés et signatures de `tauri signer`
 # (accord du 2026-11-14).
-minisign-verify = "0.2"
+minisign-verify = "0.3"
 
 # Lancement de l'installateur par le Shell (élévation UAC si l'installateur la demande).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",

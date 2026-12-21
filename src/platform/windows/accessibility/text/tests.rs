@@ -70,7 +70,7 @@ fn document_range(simple: &IRawElementProviderSimple) -> ITextRangeProvider {
 }
 fn text(r: &ITextRangeProvider, max: i32) -> String {
     // SAFETY: interface vivante ; le BSTR rendu est libéré au drop.
-    unsafe { r.GetText(max) }.unwrap().to_string()
+    unsafe { r.GetText(max) }.unwrap().display().to_string()
 }
 fn clone(r: &ITextRangeProvider) -> ITextRangeProvider {
     // SAFETY: interface vivante ; la copie rendue est possédée.

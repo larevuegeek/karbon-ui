@@ -164,12 +164,12 @@ fn show(
     // La chaîne a la taille que le producteur dessine ; l'élément peut en avoir déjà
     // changé : l'image est étirée à sa place en attendant la suivante.
     let matrix = Matrix3x2 {
-        M11: placement.width as f32 / description.Width.max(1) as f32,
-        M12: 0.,
-        M21: 0.,
-        M22: placement.height as f32 / description.Height.max(1) as f32,
-        M31: placement.x as f32,
-        M32: placement.y as f32,
+        m11: placement.width as f32 / description.Width.max(1) as f32,
+        m12: 0.,
+        m21: 0.,
+        m22: placement.height as f32 / description.Height.max(1) as f32,
+        m31: placement.x as f32,
+        m32: placement.y as f32,
     };
     // SAFETY : visuel valide ; DirectComposition prend sa propre référence sur la chaîne
     // et copie la matrice pendant l'appel.

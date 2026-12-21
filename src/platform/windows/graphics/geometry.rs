@@ -71,8 +71,8 @@ impl Canvas {
             return Err(crate::Error::invalid_input("invalid icon dimensions"));
         }
         let transform = |p: PointF| Vector2 {
-            X: rect.left + p.x / icon.width * (rect.right - rect.left),
-            Y: rect.top + p.y / icon.height * (rect.bottom - rect.top),
+            x: rect.left + p.x / icon.width * (rect.right - rect.left),
+            y: rect.top + p.y / icon.height * (rect.bottom - rect.top),
         };
         for contour in &icon.contours {
             if contour.segments.len() < 2 {

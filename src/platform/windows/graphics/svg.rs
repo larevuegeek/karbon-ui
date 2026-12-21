@@ -120,7 +120,7 @@ fn stroke_style(factory: &ID2D1Factory, shape: &SvgShape) -> crate::Result<ID2D1
 }
 fn create(factory: &ID2D1Factory, shape: &SvgShape) -> crate::Result<ID2D1PathGeometry> {
     let (geometry, sink) = open_path(factory, "CreatePathGeometry (svg)", "Open (svg)")?;
-    let point = |x: f32, y: f32| Vector2 { X: x, Y: y };
+    let point = |x: f32, y: f32| Vector2 { x, y };
     // SAFETY: puits ouvert et non encore fermé ; points copiés pendant chaque appel.
     unsafe {
         sink.SetFillMode(match shape.fill_rule {

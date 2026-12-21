@@ -108,7 +108,7 @@ fn create(factory: &ID2D1Factory, key: Key) -> crate::Result<ID2D1PathGeometry> 
     let [l, t, r, b, tl, tr, br, bl] = key.map(f32::from_bits);
     let k = 0.552_284_8;
     let (geometry, sink) = open_path(factory, "Create rounded shape", "Open rounded shape")?;
-    let point = |x, y| Vector2 { X: x, Y: y };
+    let point = |x, y| Vector2 { x, y };
     let corners = [
         (
             point(r - tr, t),

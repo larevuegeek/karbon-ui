@@ -46,8 +46,8 @@ impl Cache {
             }
             .check("Create radial gradient stops")?;
             let props = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES {
-                center: Vector2 { X: 0., Y: 0. },
-                gradientOriginOffset: Vector2 { X: 0., Y: 0. },
+                center: Vector2 { x: 0., y: 0. },
+                gradientOriginOffset: Vector2 { x: 0., y: 0. },
                 radiusX: 1.,
                 radiusY: 1.,
             };
@@ -64,8 +64,8 @@ impl Cache {
         let w = rect.right - rect.left;
         let h = rect.bottom - rect.top;
         let center = Vector2 {
-            X: rect.left + gradient.center[0] * w,
-            Y: rect.top + gradient.center[1] * h,
+            x: rect.left + gradient.center[0] * w,
+            y: rect.top + gradient.center[1] * h,
         };
         let radii = gradient.radii(w, h);
         // SAFETY: pinceau valide, possédé par le cache.

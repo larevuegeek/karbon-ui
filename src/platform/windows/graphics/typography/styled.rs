@@ -167,8 +167,8 @@ impl Cache {
             }
             target.DrawTextLayout(
                 Vector2 {
-                    X: rect.left,
-                    Y: rect.top,
+                    x: rect.left,
+                    y: rect.top,
                 },
                 &entry.layout,
                 brush,
@@ -182,12 +182,12 @@ impl Cache {
                 unsafe {
                     target.DrawLine(
                         Vector2 {
-                            X: rect.left + r.left,
-                            Y: y,
+                            x: rect.left + r.left,
+                            y,
                         },
                         Vector2 {
-                            X: rect.left + r.right,
-                            Y: y,
+                            x: rect.left + r.right,
+                            y,
                         },
                         brush,
                         (format.size / 16.).max(1.),

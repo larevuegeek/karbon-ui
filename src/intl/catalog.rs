@@ -69,14 +69,16 @@ impl Catalog {
     }
     /// Text of `key` in `locale`, else in the fallback language.
     pub fn get(&self, locale: Locale, key: &str) -> Option<&str> {
-        let find = |wanted: Locale| {
-            self.tables
-                .iter()
-                .find(|(l, _)| *l == wanted)
-                .and_then(|(_, table)| table.get(key))
-                .map(String::as_str)
-        };
-        find(locale).or_else(|| self.fallback.and_then(find))
+        self.own(locale, key)
+            .or_else(|| self.fallback.and_then(|l| self.own(l, key)))
+    }
+    /// Texte de `key` dans `locale` seulement, sans repli.
+    pub(super) fn own(&self, locale: Locale, key: &str) -> Option<&str> {
+        self.tables
+            .iter()
+            .find(|(l, _)| *l == locale)
+            .and_then(|(_, table)| table.get(key))
+            .map(String::as_str)
     }
     /// Text of `key` in `locale`, else in the fallback language, else the key itself.
     pub fn text(&self, locale: Locale, key: &str) -> String {

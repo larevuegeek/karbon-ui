@@ -326,8 +326,8 @@ impl Cache {
             }
             target.DrawTextLayout(
                 Vector2 {
-                    X: rect.left,
-                    Y: rect.top,
+                    x: rect.left,
+                    y: rect.top,
                 },
                 layout,
                 brush,

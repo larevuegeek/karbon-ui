@@ -24,17 +24,20 @@ pub enum Locale {
     Italian,
     /// Simplified Chinese (`9,440`, `2026年11月7日 04:20`).
     Chinese,
+    /// Russian (`9 440`, `7 нояб. 2026 г., 04:20`).
+    Russian,
 }
 
 impl Locale {
     /// Every supported locale.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::English,
         Self::French,
         Self::German,
         Self::Spanish,
         Self::Italian,
         Self::Chinese,
+        Self::Russian,
     ];
     /// Locale of a language tag: `"fr"`, `"fr-CA"`, `"de_DE.UTF-8"`… The language part
     /// decides; an unsupported language gives [`Locale::English`].
@@ -44,6 +47,7 @@ impl Locale {
     ///
     /// assert_eq!(Locale::parse("fr-FR"), Locale::French);
     /// assert_eq!(Locale::parse("de_DE.UTF-8"), Locale::German);
+    /// assert_eq!(Locale::parse("ru_RU.UTF-8"), Locale::Russian);
     /// assert_eq!(Locale::parse("ja"), Locale::English);
     /// ```
     pub fn parse(tag: &str) -> Self {
@@ -58,6 +62,7 @@ impl Locale {
             "es" => Self::Spanish,
             "it" => Self::Italian,
             "zh" => Self::Chinese,
+            "ru" => Self::Russian,
             _ => Self::English,
         }
     }
@@ -70,6 +75,7 @@ impl Locale {
             Self::Spanish => "es",
             Self::Italian => "it",
             Self::Chinese => "zh",
+            Self::Russian => "ru",
         }
     }
     pub(super) fn data(self) -> &'static Data {
@@ -80,6 +86,7 @@ impl Locale {
             Self::Spanish => &SPANISH,
             Self::Italian => &ITALIAN,
             Self::Chinese => &CHINESE,
+            Self::Russian => &RUSSIAN,
         }
     }
     fn index(self) -> u8 {
@@ -99,19 +106,44 @@ pub fn locale() -> Locale {
     Locale::ALL[usize::from(CURRENT.load(Ordering::Relaxed)) % Locale::ALL.len()]
 }
 
-/// Grammatical number of a count, to choose between two translations.
+/// Grammatical number of a count (CLDR plural category), to choose its translation.
+///
+/// English, French, German, Spanish, Italian and Chinese only use [`One`](Self::One)
+/// and [`Other`](Self::Other); Russian uses [`One`](Self::One), [`Few`](Self::Few) and
+/// [`Many`](Self::Many) for whole numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Plural {
-    /// Singular form (`1 track`; in French also `0 titre`).
+    /// Singular form (`1 track`; in French also `0 titre`; in Russian `1 трек`,
+    /// `21 трек`).
     One,
-    /// Plural form.
+    /// Form for a few, in Russian `2 трека`, `4 трека`, `22 трека`.
+    Few,
+    /// Form for many, in Russian `0 треков`, `5 треков`, `11 треков`.
+    Many,
+    /// Plural form of the other languages.
     Other,
 }
 
-/// Mot singulier et pluriel.
-pub(super) type Word = (&'static str, &'static str);
+/// Formes d'un mot : un, quelques (russe `2 часа`), beaucoup ou pluriel.
+pub(super) type Word = [&'static str; 3];
 
-/// Données d'une langue, reprises des formats courts et moyens de CLDR.
+/// Mot à deux formes, singulier et pluriel.
+const fn two(one: &'static str, other: &'static str) -> Word {
+    [one, other, other]
+}
+
+/// Règle de pluriel de CLDR pour les entiers.
+pub(super) enum Rule {
+    /// Singulier pour 1 seulement.
+    One,
+    /// Singulier pour 0 et 1 (français).
+    ZeroOne,
+    /// Un, quelques, beaucoup (russe).
+    Slavic,
+}
+
+/// Données d'une langue, reprises des formats courts, moyens et longs de CLDR.
 pub(super) struct Data {
     pub group: &'static str,
     pub decimal: char,
@@ -128,11 +160,14 @@ pub(super) struct Data {
     /// Temps relatif court : « à l'instant », puis minutes, heures, jours abrégés.
     pub just_now: &'static str,
     pub short_units: [&'static str; 3],
+    /// Mois abrégés, puis en entier, tels qu'après un jour (génitif russe `5 мая`).
     pub months: [&'static str; 12],
+    pub months_long: [&'static str; 12],
+    /// Mois en entier sans jour (nominatif russe `май 2026`) ; `None` : `months_long`.
+    pub months_alone: Option<[&'static str; 12]>,
     /// Octets, kilo-, méga-, giga-, téraoctets (multiples de 1 024).
     pub byte_units: [&'static str; 5],
-    /// Pluriel dès 2 (français) plutôt que dès 0 et 2 (autres langues).
-    pub zero_is_singular: bool,
+    pub plural: Rule,
 }
 
 const ENGLISH: Data = Data {
@@ -144,19 +179,21 @@ const ENGLISH: Data = Data {
     now: "now",
     yesterday: "yesterday",
     units: [
-        ("minute", "minutes"),
-        ("hour", "hours"),
-        ("day", "days"),
-        ("month", "months"),
-        ("year", "years"),
+        two("minute", "minutes"),
+        two("hour", "hours"),
+        two("day", "days"),
+        two("month", "months"),
+        two("year", "years"),
     ],
     just_now: "just now",
     short_units: ["min", "h", "d"],
     months: [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ],
+    months_long: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    months_alone: None,
     byte_units: ["B", "KB", "MB", "GB", "TB"],
-    zero_is_singular: false,
+    plural: Rule::One,
 };
 const FRENCH: Data = Data {
     group: "\u{202f}",
@@ -167,11 +204,11 @@ const FRENCH: Data = Data {
     now: "maintenant",
     yesterday: "hier",
     units: [
-        ("minute", "minutes"),
-        ("heure", "heures"),
-        ("jour", "jours"),
-        ("mois", "mois"),
-        ("an", "ans"),
+        two("minute", "minutes"),
+        two("heure", "heures"),
+        two("jour", "jours"),
+        two("mois", "mois"),
+        two("an", "ans"),
     ],
     just_now: "à l’instant",
     short_units: ["min", "h", "j"],
@@ -179,8 +216,10 @@ const FRENCH: Data = Data {
         "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
         "déc.",
     ],
+    months_long: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    months_alone: None,
     byte_units: ["o", "Ko", "Mo", "Go", "To"],
-    zero_is_singular: true,
+    plural: Rule::ZeroOne,
 };
 const GERMAN: Data = Data {
     group: ".",
@@ -191,11 +230,11 @@ const GERMAN: Data = Data {
     now: "jetzt",
     yesterday: "gestern",
     units: [
-        ("Minute", "Minuten"),
-        ("Stunde", "Stunden"),
-        ("Tag", "Tagen"),
-        ("Monat", "Monaten"),
-        ("Jahr", "Jahren"),
+        two("Minute", "Minuten"),
+        two("Stunde", "Stunden"),
+        two("Tag", "Tagen"),
+        two("Monat", "Monaten"),
+        two("Jahr", "Jahren"),
     ],
     just_now: "gerade eben",
     short_units: ["Min.", "Std.", "T."],
@@ -203,8 +242,10 @@ const GERMAN: Data = Data {
         "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.",
         "Dez.",
     ],
+    months_long: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+    months_alone: None,
     byte_units: ["B", "KB", "MB", "GB", "TB"],
-    zero_is_singular: false,
+    plural: Rule::One,
 };
 const SPANISH: Data = Data {
     group: ".",
@@ -215,19 +256,21 @@ const SPANISH: Data = Data {
     now: "ahora",
     yesterday: "ayer",
     units: [
-        ("minuto", "minutos"),
-        ("hora", "horas"),
-        ("día", "días"),
-        ("mes", "meses"),
-        ("año", "años"),
+        two("minuto", "minutos"),
+        two("hora", "horas"),
+        two("día", "días"),
+        two("mes", "meses"),
+        two("año", "años"),
     ],
     just_now: "justo ahora",
     short_units: ["min", "h", "d"],
     months: [
         "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic",
     ],
+    months_long: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
+    months_alone: None,
     byte_units: ["B", "KB", "MB", "GB", "TB"],
-    zero_is_singular: false,
+    plural: Rule::One,
 };
 const ITALIAN: Data = Data {
     group: ".",
@@ -238,19 +281,21 @@ const ITALIAN: Data = Data {
     now: "ora",
     yesterday: "ieri",
     units: [
-        ("minuto", "minuti"),
-        ("ora", "ore"),
-        ("giorno", "giorni"),
-        ("mese", "mesi"),
-        ("anno", "anni"),
+        two("minuto", "minuti"),
+        two("ora", "ore"),
+        two("giorno", "giorni"),
+        two("mese", "mesi"),
+        two("anno", "anni"),
     ],
     just_now: "proprio ora",
     short_units: ["min", "h", "g"],
     months: [
         "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic",
     ],
+    months_long: ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
+    months_alone: None,
     byte_units: ["B", "KB", "MB", "GB", "TB"],
-    zero_is_singular: false,
+    plural: Rule::One,
 };
 const CHINESE: Data = Data {
     group: ",",
@@ -261,17 +306,51 @@ const CHINESE: Data = Data {
     now: "刚刚",
     yesterday: "昨天",
     units: [
-        ("分钟", "分钟"),
-        ("小时", "小时"),
-        ("天", "天"),
-        ("个月", "个月"),
-        ("年", "年"),
+        two("分钟", "分钟"),
+        two("小时", "小时"),
+        two("天", "天"),
+        two("个月", "个月"),
+        two("年", "年"),
     ],
     just_now: "刚刚",
     short_units: ["分钟", "小时", "天"],
-    months: [
-        "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月",
-    ],
+    months: CHINESE_MONTHS,
+    months_long: CHINESE_MONTHS,
+    months_alone: None,
     byte_units: ["B", "KB", "MB", "GB", "TB"],
-    zero_is_singular: false,
+    plural: Rule::One,
+};
+const CHINESE_MONTHS: [&str; 12] = [
+    "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月",
+];
+const RUSSIAN: Data = Data {
+    group: "\u{a0}",
+    decimal: ',',
+    min_grouping: 4,
+    duration_units: ["дн.", "ч", "мин"],
+    ago: "{} назад",
+    now: "сейчас",
+    yesterday: "вчера",
+    units: [
+        ["минуту", "минуты", "минут"],
+        ["час", "часа", "часов"],
+        ["день", "дня", "дней"],
+        ["месяц", "месяца", "месяцев"],
+        ["год", "года", "лет"],
+    ],
+    just_now: "только что",
+    short_units: ["мин.", "ч", "дн."],
+    months: [
+        "янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек.",
+    ],
+    months_long: [
+        "января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября",
+        "октября", "ноября", "декабря",
+    ],
+    months_alone: Some([
+        "январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь",
+        "октябрь", "ноябрь", "декабрь",
+    ]),
+    byte_units: ["Б", "КБ", "МБ", "ГБ", "ТБ"],
+    plural: Rule::Slavic,
 };

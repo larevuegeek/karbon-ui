@@ -1,5 +1,19 @@
 # Changements
 
+## 0.3.53
+
+- **Dépendances à jour** : `windows`, `windows-core` et `windows-numerics` 0.101,
+  `windows-sys` 0.101, `minisign-verify` 0.3 (karbon-updater). Rien ne change dans l'API
+  de karbon-ui ni dans les rendus. Une application qui dépend elle-même de `windows`
+  0.62 compile les deux versions côte à côte jusqu'à ce qu'elle passe en 0.101.
+- **Objets COM `Send + Sync`**, comme l'exige `#[implement]` depuis windows 0.101 : le
+  cache des fournisseurs d'accessibilité garde ses références faibles dans un type
+  partageable entre threads, et la cible de dépôt de fichiers tient ses chemins sous un
+  verrou au lieu d'un `RefCell`.
+- **Signatures des mises à jour** : les signatures Ed25519 de minisign sont vérifiées
+  exactement comme avant ; `minisign-verify` 0.3 accepte en plus les signatures
+  post-quantiques SLH-DSA. `ureq` reste en 3.5 : la 3.6 remplace `ring` par `aws-lc-rs`.
+
 ## 0.3.52
 
 - **Curseur d'attente de GNOME après un clic sur l'icône de barre système (Linux)** :

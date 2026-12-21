@@ -1,5 +1,5 @@
 //! Nombres, horloges, durées, temps écoulé et pluriel, selon la langue.
-use super::{Locale, Plural};
+use super::{Locale, Plural, locale::Rule};
 
 impl Locale {
     /// Integer with the locale's digit grouping, like `Intl.NumberFormat`.
@@ -10,6 +10,7 @@ impl Locale {
     /// assert_eq!(Locale::English.number(9440), "9,440");
     /// assert_eq!(Locale::French.number(9440), "9\u{202f}440");
     /// assert_eq!(Locale::Spanish.number(9440), "9440");
+    /// assert_eq!(Locale::Russian.number(9440), "9\u{a0}440");
     /// ```
     pub fn number(self, value: i64) -> String {
         let data = self.data();
@@ -144,11 +145,11 @@ impl Locale {
             ((s / (86_400. * 365.)).round(), 4)
         };
         let n = n as i64;
-        let (one, other) = data.units[unit];
-        let word = if self.plural(n) == Plural::One {
-            one
-        } else {
-            other
+        let [one, few, other] = data.units[unit];
+        let word = match self.plural(n) {
+            Plural::One => one,
+            Plural::Few => few,
+            _ => other,
         };
         data.ago
             .replace("{}", &format!("{} {word}", self.number(n)))
@@ -167,19 +168,32 @@ impl Locale {
         };
         data.ago.replace("{}", &part)
     }
-    /// Grammatical number of `count` in this language, to pick the singular or plural
-    /// translation of a word (French treats 0 as singular).
+    /// Grammatical number of `count` in this language (CLDR rules for whole numbers), to
+    /// pick the translation of a word: [`Plural::One`] or [`Plural::Other`] (French
+    /// treats 0 as singular), and in Russian [`Plural::One`], [`Plural::Few`] or
+    /// [`Plural::Many`].
     ///
     /// ```
     /// use karbon_ui::intl::{Locale, Plural};
     ///
     /// assert_eq!(Locale::French.plural(0), Plural::One);
     /// assert_eq!(Locale::English.plural(0), Plural::Other);
+    /// assert_eq!(Locale::Russian.plural(21), Plural::One);
+    /// assert_eq!(Locale::Russian.plural(22), Plural::Few);
+    /// assert_eq!(Locale::Russian.plural(12), Plural::Many);
     /// ```
     pub fn plural(self, count: i64) -> Plural {
-        match count.unsigned_abs() {
-            1 => Plural::One,
-            0 if self.data().zero_is_singular => Plural::One,
+        let n = count.unsigned_abs();
+        match self.data().plural {
+            Rule::Slavic => match (n % 10, n % 100) {
+                (1, 11) => Plural::Many,
+                (1, _) => Plural::One,
+                (2..=4, 12..=14) => Plural::Many,
+                (2..=4, _) => Plural::Few,
+                _ => Plural::Many,
+            },
+            Rule::ZeroOne if n <= 1 => Plural::One,
+            Rule::One if n == 1 => Plural::One,
             _ => Plural::Other,
         }
     }

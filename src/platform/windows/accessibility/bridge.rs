@@ -33,8 +33,27 @@ pub(super) struct Request {
 }
 /// Entrée du cache d'identité : référence faible COM et patterns exposés à la création.
 pub(super) struct Cached {
-    pub(super) provider: windows::core::Weak<IRawElementProviderSimple>,
+    pub(super) provider: ProviderWeak,
     pub(super) capabilities: provider::Capabilities,
+}
+/// Référence faible vers un de nos fournisseurs, partageable entre threads.
+///
+/// `windows::core::Weak` n'est plus `Send` ni `Sync` depuis windows 0.101 : il ne
+/// marshale pas la référence d'un appartement à l'autre. Ici elle vise toujours un objet
+/// de ce module (`provider::create`, `#[implement]`) : la référence faible est celle de
+/// windows-rs, à compteur atomique, et `Resolve` ne fait qu'un `QueryInterface` sur
+/// l'objet lui-même, sans proxy ni appartement. Les fournisseurs sont libres de thread
+/// (tout passe par le pont), comme le sont déjà les références fortes qu'on rend à UIA.
+pub(super) struct ProviderWeak(windows::core::Weak<IRawElementProviderSimple>);
+// SAFETY : voir ci-dessus ; la référence ne quitte jamais le processus et l'objet visé
+// est `Send + Sync` (exigé par `#[implement]`).
+unsafe impl Send for ProviderWeak {}
+// SAFETY : `upgrade` ne lit que le compteur atomique de l'objet visé.
+unsafe impl Sync for ProviderWeak {}
+impl ProviderWeak {
+    pub(super) fn upgrade(&self) -> Option<IRawElementProviderSimple> {
+        self.0.upgrade()
+    }
 }
 pub(super) struct Bridge {
     pub(super) window: usize,
@@ -73,7 +92,7 @@ impl Bridge {
                     providers.insert(
                         key,
                         Cached {
-                            provider: provider.downgrade()?,
+                            provider: ProviderWeak(provider.downgrade()?),
                             capabilities: provider::Capabilities::of(&node),
                         },
                     );

@@ -145,7 +145,7 @@ fn com_identity_value_pattern_and_lifetime_are_canonical() {
     assert!(same(&value, &simple));
     // SAFETY: interface vivante ; le BSTR rendu est possédé et libéré au drop.
     let text = unsafe { value.Value() }.unwrap();
-    assert_eq!(text.to_string(), "Café 😃");
+    assert_eq!(text.display().to_string(), "Café 😃");
     // SAFETY: un pointeur de chaîne nul est explicitement rejeté avant toute lecture.
     assert_eq!(code(unsafe { value.SetValue(PCWSTR::null()) }), POINTER);
     bridge.close();
