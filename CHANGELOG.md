@@ -1,5 +1,32 @@
 # Changements
 
+## 0.3.54
+
+- **Russe dans `karbon_ui::intl`** : `Locale::Russian`, reconnu dans `ru`, `ru-RU`,
+  `ru_RU.UTF-8`… et donc par la détection de la langue du système. Chiffres groupés par
+  une espace insécable (`9 440`), virgule décimale, tailles en `Б`, `КБ`, `МБ`, durées
+  (`3 ч 05 мин`, `25 дн. 6 ч`), temps écoulé (`8 минут назад`, `2 часа назад`, `вчера`,
+  `3 мин. назад`) et dates de CLDR (`5 дек. 2026 г., 04:20`).
+- **Trois formes de pluriel** : `Plural::Few` et `Plural::Many` s'ajoutent à `One` et
+  `Other`, selon les règles de CLDR pour les entiers (russe : `1 трек`, `21 трек`,
+  `3 трека`, `5 треков`, `11 треков`). `t_count(n, one, other)` lit la clé `other` suivie
+  de `_few` ou de `_many` quand la langue courante l'a (`"tracks_n_few": "{n} трека"`),
+  sinon `other`, jamais le `_few` d'une autre langue. Les six autres langues rendent
+  exactement les mêmes formes qu'avant.
+- **Mois avec ou sans jour** : `Locale::format_date` (date longue : `November 7, 2026`,
+  `7 novembre 2026`, `5 декабря 2026 г.`) et `Locale::format_month_year` (`novembre
+  2026`, `декабрь 2026 г.`), avec `Locale::date`, `Locale::month_year` et les fonctions
+  libres `intl::date` et `intl::month_year`. En russe, le mois est au génitif après un
+  jour (`5 мая`) et au nominatif seul (`май 2026 г.`) ; les sept langues sont couvertes.
+- **À savoir pour la 0.3.53** : elle contenait déjà une partie de ce travail, sans le
+  mentionner (`Locale::Russian` et ses données, `Plural::Few` et `Plural::Many`,
+  `format_date`, `format_month_year`, `date`, `month_year`), mais `t_count` n'y lisait
+  pas encore les clés `_few` et `_many` (le russe prenait toujours `other` hors de 1, 21…).
+  La 0.3.54 complète : recherche `_few` / `_many`, tests, documentation.
+- **Changement incompatible** : `Plural` est désormais `#[non_exhaustive]` et compte
+  quatre variantes ; un `match` exhaustif sur `Plural` demande une branche `_`. Les
+  comparaisons `plural(n) == Plural::One` ne changent pas.
+
 ## 0.3.53
 
 - **Dépendances à jour** : `windows`, `windows-core` et `windows-numerics` 0.101,

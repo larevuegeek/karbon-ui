@@ -1,5 +1,5 @@
 //! Translations and locale-aware formatting of numbers, sizes, durations, relative times
-//! and dates, like the web's `Intl` API, for the five built-in languages of [`Locale`].
+//! and dates, like the web's `Intl` API, for the built-in languages of [`Locale`].
 //!
 //! Set the language once (at start-up, then whenever the user changes it), and format
 //! with the free functions; each one is also a method of [`Locale`] for an explicit
