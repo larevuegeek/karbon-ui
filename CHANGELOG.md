@@ -1,5 +1,12 @@
 # Changements
 
+## 0.3.52
+
+- **Curseur d'attente de GNOME après un clic sur l'icône de barre système (Linux)** :
+  l'icône refuse `ProvideXdgActivationToken` (`UnknownMethod`). L'extension AppIndicator
+  arrête aussitôt son curseur d'attente, qui restait une quinzaine de secondes après
+  chaque choix du menu, et ne demande plus le jeton (RustMusic #113).
+
 ## 0.3.51
 
 - **Menu de l'icône de barre système sous Linux** : les entrées ne sont plus grisées sous

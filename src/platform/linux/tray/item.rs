@@ -54,12 +54,24 @@ pub(super) const INTROSPECTION: &str = "<interface name=\"org.kde.StatusNotifier
 /// le menu passe par `com.canonical.dbusmenu` (propriété `Menu`), les autres méthodes
 /// n'ont pas d'effet.
 pub(super) fn call(message: &Message, notify: &dyn Fn(TrayEvent)) -> Option<Message> {
-    match message.member().as_str() {
-        "Activate" => notify(TrayEvent::Activated { anchor: None }),
-        "SecondaryActivate" | "ContextMenu" | "Scroll" | "ProvideXdgActivationToken" => {}
-        _ => return message.error(UNKNOWN_METHOD, "unknown method"),
+    let member = message.member();
+    if !served(&member) {
+        return message.error(UNKNOWN_METHOD, "unknown method");
+    }
+    if member == "Activate" {
+        notify(TrayEvent::Activated { anchor: None });
     }
     message.reply()
+}
+
+/// Méthode servie ; les autres reçoivent `UnknownMethod`.
+pub(super) fn served(member: &str) -> bool {
+    // Pas `ProvideXdgActivationToken` : refusé, GNOME arrête son curseur d'attente et ne
+    // le redemande plus (RustMusic #113).
+    matches!(
+        member,
+        "Activate" | "SecondaryActivate" | "ContextMenu" | "Scroll"
+    )
 }
 
 pub(super) fn properties(message: &Message, description: &Description) -> Option<Message> {
