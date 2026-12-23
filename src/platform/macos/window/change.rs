@@ -31,15 +31,20 @@ struct Grip {
 }
 thread_local! { static GRIP: Cell<Option<Grip>> = const { Cell::new(None) }; }
 
+/// L'écran principal, celui de la barre des menus et de l'origine (0, 0). `mainScreen`
+/// est celui de la fenêtre qui a le clavier : il changeait entre fermeture et lancement.
+pub(super) fn primary_screen(mtm: MainThreadMarker) -> Option<objc2::rc::Retained<NSScreen>> {
+    NSScreen::screens(mtm).firstObject()
+}
 /// Zone utile de l'écran principal : origine du repère des positions.
 pub(super) fn primary_area(mtm: MainThreadMarker) -> Option<NSRect> {
-    NSScreen::mainScreen(mtm).map(|screen| screen.visibleFrame())
+    primary_screen(mtm).map(|screen| screen.visibleFrame())
 }
 /// Zone utile de l'écran de la fenêtre.
 fn window_area(window: &NSWindow, mtm: MainThreadMarker) -> Option<NSRect> {
     window
         .screen()
-        .or_else(|| NSScreen::mainScreen(mtm))
+        .or_else(|| primary_screen(mtm))
         .map(|screen| screen.visibleFrame())
 }
 /// Rectangle y vers le bas, relatif au haut de `area`.

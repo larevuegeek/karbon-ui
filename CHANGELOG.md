@@ -1,5 +1,15 @@
 # Changements
 
+## 0.3.55
+
+- **macOS : fenêtre rouverte sur l'écran où elle a été fermée.** Les positions (`WindowOptions::x`,
+  `WindowState`, `WindowChange::Position`, place de l'icône de la barre des menus) se mesurent
+  depuis l'écran principal, celui de la barre des menus (`NSScreen::screens()[0]`), et non plus
+  depuis `NSScreen::mainScreen`, qui désigne l'écran de la fenêtre qui a le clavier : une position
+  relevée à la fermeture et rendue au lancement ne visait pas le même écran (RustMusic #125).
+  Une position enregistrée par une version précédente sur un autre écran que le principal y est
+  relue une fois depuis l'écran principal.
+
 ## 0.3.54
 
 - **Russe dans `karbon_ui::intl`** : `Locale::Russian`, reconnu dans `ru`, `ru-RU`,

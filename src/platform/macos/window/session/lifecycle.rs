@@ -452,7 +452,7 @@ impl Session {
 /// centre de la fenêtre (l'écran principal si aucun ne le contient) : une position sur
 /// un autre écran y ouvre la fenêtre, comme le bureau virtuel de Windows.
 pub(super) fn place(window: &NSWindow, options: &WindowOptions, mtm: MainThreadMarker) {
-    let Some(main) = objc2_app_kit::NSScreen::mainScreen(mtm) else {
+    let Some(main) = crate::platform::macos::window::change::primary_screen(mtm) else {
         window.center();
         return;
     };
