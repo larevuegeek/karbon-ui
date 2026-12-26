@@ -44,6 +44,7 @@ pub(crate) fn run_windows(windows: Vec<WindowDescriptor>, policy: ExitPolicy) ->
     crate::window::validation::validate(&windows, policy)?;
     let _guard = RunGuard::enter()?;
     let display = Display::connect()?;
+    super::capabilities::started();
     let seat = Seat::new(
         display
             .globals
@@ -142,6 +143,10 @@ impl Wayland {
             WindowAction::Close => self.closed.push(id),
             WindowAction::Minimize => window.minimize(),
             WindowAction::ToggleMaximize => window.set_maximized(!window.session.maximized),
+            WindowAction::WindowMenu => {
+                let seat = &self.seat;
+                window.window_menu(seat.seat, seat.press_serial, seat.position);
+            }
         }
     }
     pub(super) fn execute(&mut self, command: WindowCommand) {

@@ -16,7 +16,7 @@ use crate::{
         theme::Theme,
         title_bar::CaptionButton,
     },
-    window::{FileDialog, WindowId, WindowOptions},
+    window::{FileDialog, WindowId, WindowOptions, floating::Floating},
 };
 use std::{
     sync::Arc,
@@ -44,6 +44,8 @@ pub(in crate::platform::linux) struct Session {
     /// Taille logique de la surface.
     pub width: i32,
     pub height: i32,
+    /// Tailles à retrouver quand la fenêtre n'est plus agrandie ni collée (Wayland).
+    pub floating: Floating,
     /// Échelle de la surface (pixels par unité logique), tenue à jour par la boucle.
     pub scale: f32,
     /// Taille en pixels imposée par le système (fenêtre X11), sinon déduite de la taille
@@ -118,6 +120,7 @@ impl Session {
             gpu: None,
             width: options.width.max(1),
             height: options.height.max(1),
+            floating: Floating::new((options.width.max(1), options.height.max(1))),
             options,
             scope,
             dialogs: Dialogs::new(),

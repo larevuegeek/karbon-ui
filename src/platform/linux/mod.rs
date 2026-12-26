@@ -61,3 +61,4 @@ mod vulkan;
 mod wayland;
 mod x11;
 pub(crate) use backend::*;
+pub(crate) use wayland::topmost_support;

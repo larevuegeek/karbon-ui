@@ -51,6 +51,9 @@ impl Wayland {
                         w.propose(width, height, event.array(2));
                     }
                 }
+                xdg_toplevel::EV_WM_CAPABILITIES => {
+                    super::capabilities::announced(event.array(0));
+                }
                 xdg_toplevel::EV_CLOSE => {
                     if let Some(id) = self
                         .windows

@@ -59,7 +59,9 @@ impl Session {
                 self.facts.max_size,
             )
         } else {
-            let size = (self.width, self.height);
+            // Agrandie : la taille fixe annoncée est celle qu'elle aura ensuite.
+            let (width, height) = self.floating.wanted().unwrap_or((self.width, self.height));
+            let size = self.bounded(width, height);
             (size, Some(size))
         }
     }

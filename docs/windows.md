@@ -158,14 +158,21 @@ Ce que chaque plateforme honore (un changement impossible est ignoré) :
 
 | Changement | Windows | macOS | X11 | Wayland |
 | --- | --- | --- | --- | --- |
-| `Size`, `MinSize`, `MaxSize`, `Resizable`, `Maximized`, `Fullscreen` | oui | oui | oui (gestionnaire) | oui (fenêtre flottante pour `Size`) |
+| `Size`, `MinSize`, `MaxSize`, `Resizable`, `Maximized`, `Fullscreen` | oui | oui | oui (gestionnaire) | oui (`Size` : prise au retour en fenêtre flottante si elle est agrandie ; décolle une fenêtre collée à un bord) |
 | `AspectRatio` | oui (`WM_SIZING`) | oui | oui (`WM_NORMAL_HINTS`) | non (aucun protocole) |
-| `Topmost` | oui | oui (niveau flottant) | oui (`_NET_WM_STATE_ABOVE`) | non |
+| `Topmost` | oui | oui (niveau flottant) | oui (`_NET_WM_STATE_ABOVE`) | non (aucun protocole) : voir `topmost_support()` |
 | `Position`, `Center`, `KeepOnScreen` | oui | oui | oui (`_NET_WORKAREA`) | non : le compositeur place les fenêtres |
 | `Visible`, `Focus` | oui | oui | oui (`_NET_ACTIVE_WINDOW`) | `Visible` : oui (masquer détruit le rôle `xdg_toplevel`, afficher le recrée sur la même surface) ; `Focus` : ramène une fenêtre masquée, active la fenêtre avec le jeton `xdg_activation` d'une seconde instance ou d'un raccourci global s'il y en a un |
 | `WindowState::x`, `y` | oui | oui | oui | toujours 0 |
 | `WindowState::dragging` | oui (`WM_ENTERSIZEMOVE`, poignée) | oui (poignée, redimensionnement) | non | oui (`resizing`) |
 | Poignée `data-resize-region` | oui (suivie à la main) | oui (suivie à la main) | oui (`_NET_WM_MOVERESIZE`, règles du gestionnaire) | oui (`xdg_toplevel.resize`, règles du compositeur) |
+
+Premier plan sous Wayland : seul l'utilisateur peut le choisir, dans le menu de fenêtre du
+compositeur (GNOME, KDE). `window::topmost_support()` rend `Direct` là où `Topmost` marche,
+`WindowMenu` quand il faut passer par ce menu, `None` sans menu. En réponse à un clic,
+`WindowAction::WindowMenu` l'ouvre sous le pointeur (sans effet ailleurs que sous Wayland).
+Le compositeur ne dit pas ce que l'utilisateur y a choisi : ne pas montrer le bouton comme
+actif.
 
 Coins arrondis : Windows 11 (DWM) et macOS arrondissent eux-mêmes une fenêtre sans
 barre de titre du système. Sous Wayland, le moteur dessine le cadre : la surface a un

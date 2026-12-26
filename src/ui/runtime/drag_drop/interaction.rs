@@ -1,4 +1,5 @@
 use super::super::*;
+use super::edge_scroll::EdgeScroll;
 use crate::ui::drag_drop::{DragSource, DropEvent, DropPosition, DropTarget};
 
 #[derive(Clone, Copy)]
@@ -8,6 +9,8 @@ pub(in crate::ui::runtime) struct State {
     pub start: PointF,
     pub position: PointF,
     pub active: bool,
+    /// Défilement continu au bord d'une zone (`edge_scroll.rs`).
+    pub scroll: Option<EdgeScroll>,
 }
 fn target(node: &Element, point: PointF, group: u64) -> Option<(&DropTarget, RectF)> {
     if !layout::contains(node.clip, point.x, point.y)
@@ -38,6 +41,22 @@ fn position(target: &DropTarget, rect: RectF, point: PointF) -> DropPosition {
     }
 }
 impl UiRuntime {
+    /// `true` sans glisser, ou si `root` a toujours sa source, active.
+    pub(in crate::ui::runtime) fn item_drag_kept(&self, root: &Element) -> bool {
+        self.components.item_drag.is_none_or(|drag| {
+            root.find(drag.id).is_some_and(|node| {
+                node.drag_source.as_deref() == Some(&drag.source)
+                    && node.widget.as_ref().is_none_or(|w| w.semantics().enabled)
+            })
+        })
+    }
+    /// Abandonne le glisser et rend la souris.
+    pub(in crate::ui::runtime) fn cancel_item_drag(&mut self) {
+        if self.components.item_drag.take().is_some() {
+            self.interaction.pressed = None;
+            self.interaction.release_pending = true;
+        }
+    }
     pub(in crate::ui::runtime) fn drag_drop_event(
         &mut self,
         event: &UiEvent,
@@ -63,40 +82,6 @@ impl UiRuntime {
                 self.interaction.pressed = None;
                 self.interaction.pointer = Some(*point);
                 self.invalidation.repaint = true;
-                // Auto-scroll sur mouvement près du bord du viewport le plus profond.
-                fn edge(node: &Element, p: PointF) -> Option<(ElementId, f32)> {
-                    if !layout::contains(node.clip, p.x, p.y) {
-                        return None;
-                    }
-                    for child in node.children.iter().rev() {
-                        if let Some(s) = edge(child, p) {
-                            return Some(s);
-                        }
-                    }
-                    let s = node.scroll?;
-                    if !layout::contains(s.viewport, p.x, p.y) {
-                        return None;
-                    }
-                    let (coordinate, start, end) = match s.axis {
-                        Axis::Vertical => (p.y, s.viewport.top, s.viewport.bottom),
-                        Axis::Horizontal => (p.x, s.viewport.left, s.viewport.right),
-                    };
-                    let delta = if coordinate < start + 22. {
-                        -18.
-                    } else if coordinate > end - 22. {
-                        18.
-                    } else {
-                        0.
-                    };
-                    (delta != 0. && s.max_offset() > 0.).then_some((node.id, s.offset + delta))
-                }
-                if let Some((id, offset)) = self
-                    .root
-                    .as_ref()
-                    .and_then(|r| edge(layers::active(r), *point))
-                {
-                    self.scroll_to(id, offset);
-                }
                 Some(EventResult {
                     handled: true,
                     repaint: true,

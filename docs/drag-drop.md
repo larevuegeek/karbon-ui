@@ -41,11 +41,17 @@ relâchement envoie le message de la cible une seule fois, pour une cible compat
 clé différente de la source. La cible effective tient compte du clipping et
 de la couche active, dont les modales.
 
-Échap, perte de focus, perte de capture ou reconstruction de la vue annulent
-l’opération. Un resize qui reconstruit la vue annule donc aussi le drag.
-Le scroll près d’un bord avance sur les mouvements du pointeur ; il n’utilise
-pas de timer et n’avance pas lorsque le pointeur reste immobile. Les mouvements
-demandent une peinture, sans reconstruire la vue ni refaire le layout. Une
+Échap, perte de focus, perte de capture ou couche qui s'ouvre ou se ferme (menu, dialogue)
+annulent l’opération. Une reconstruction de la vue la garde tant que la source y est encore,
+avec le même identifiant, le même groupe et la même clé, et active ; sinon elle l'annule. La
+source d'une ligne de liste virtuelle ne survit pas à une reconstruction.
+À moins de 22 unités du bord d’une zone défilante, elle défile tant que le
+pointeur y reste, même immobile : de 240 unités par seconde à l’entrée de la bande
+à 1200 contre le bord, selon le temps écoulé (50 ms comptées au plus par image).
+Une image est demandée par `next_wake`, comme pour les animations, et seulement
+s’il reste de quoi défiler ; la plus profonde des zones sous le pointeur qui a encore
+du chemin avance. Les mouvements et le défilement demandent une peinture, sans
+reconstruire la vue ni refaire le layout. Une
 liste virtualisée peut matérialiser de nouvelles lignes lors de l’auto-scroll.
 
 Pour l’accessibilité et le clavier, proposer aussi des commandes explicites de
@@ -56,6 +62,7 @@ de drag/drop. Elle ne prend pas en charge les fichiers déposés depuis l’OS,
 les transferts entre fenêtres ou un aperçu flottant personnalisé.
 
 Code : `src/ui/runtime/drag_drop/model.rs` (API), `src/ui/runtime/drag_drop/interaction.rs` (interaction),
+`src/ui/runtime/drag_drop/edge_scroll.rs` (défilement au bord),
 `src/ui/tests/drag_drop.rs` (seuil, dépôt, annulation, groupes, désactivation,
 reconstruction et auto-scroll). Les sources et cibles utilisent deux options
 sur le tas dans `Element`, sans payload métier conservé par le runtime.

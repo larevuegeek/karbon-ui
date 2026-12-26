@@ -40,7 +40,7 @@ pub(crate) use macos::hotkeys;
 pub(crate) use windows::hotkeys;
 // Gardien des icônes de la zone de notification (`window::tray_available`).
 #[cfg(target_os = "linux")]
-pub(crate) use linux::tray_host_available;
+pub(crate) use linux::{topmost_support, tray_host_available};
 // Secrets du système (Gestionnaire d'identification, Trousseau, Secret Service).
 #[cfg(target_os = "linux")]
 pub(crate) use linux::secrets;

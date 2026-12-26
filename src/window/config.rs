@@ -306,6 +306,10 @@ pub enum WindowAction {
     ToggleMaximize,
     /// Close the window.
     Close,
+    /// Open the window menu of the system under the pointer, in answer to a click
+    /// (Wayland; ignored elsewhere). See
+    /// [`topmost_support`](crate::window::topmost_support).
+    WindowMenu,
 }
 
 #[cfg(test)]

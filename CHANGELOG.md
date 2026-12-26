@@ -1,5 +1,32 @@
 # Changements
 
+## 0.3.56
+
+- **Glisser-déposer : le défilement au bord continue sous un pointeur immobile.** Pendant un
+  glisser d'élément (`draggable`, `dropzone`), une zone défilante n'avançait près de son bord
+  qu'aux mouvements de la souris. Elle avance maintenant tant que le pointeur reste dans la bande
+  de 22 unités, à une vitesse fixée en unités par seconde (240 à l'entrée de la bande, 1200 contre
+  le bord), la même quelle que soit la fréquence de l'écran ; elle s'arrête hors de la bande, au
+  relâchement, à l'annulation et en butée, sans plus demander d'image. La cible et le trait
+  d'insertion suivent le contenu qui défile (RustMusic #126).
+  Une zone intérieure en butée laisse défiler celle qui la contient.
+- **Glisser-déposer : une reconstruction de la vue n'annule plus le glisser** quand sa source est
+  toujours là. Une application qui se met à jour souvent (position de lecture, progression)
+  coupait le geste à chaque fois (RustMusic #126).
+- **Premier plan sous Wayland.** Aucun protocole ne laisse une application garder sa fenêtre
+  au-dessus des autres, et `WindowChange::Topmost` y reste sans effet. `window::topmost_support()`
+  dit maintenant ce que la session permet (`Direct`, `WindowMenu` ou `None`), et
+  `WindowAction::WindowMenu` ouvre au clic le menu de fenêtre du compositeur, où GNOME et KDE
+  proposent de la garder au premier plan (RustMusic #127). Un `match` exhaustif sur
+  `WindowAction` doit traiter cette nouvelle valeur.
+- **Wayland : taille demandée à une fenêtre agrandie.** `WindowChange::Size` envoyé juste après
+  `Maximized(false)` ou `Fullscreen(false)` était perdu, le compositeur ne répondant qu'ensuite :
+  la fenêtre reprenait son ancienne taille, ou gardait celle de l'écran si elle avait été ouverte
+  agrandie. La taille est maintenant gardée et prise dès que la fenêtre redevient flottante ; une
+  réponse tardive ne redimensionne plus une fenêtre de taille fixe ; une fenêtre collée à un bord
+  est décollée par `Size` ; sans taille demandée ni proposée, la dernière taille flottante revient
+  (RustMusic #128).
+
 ## 0.3.55
 
 - **macOS : fenêtre rouverte sur l'écran où elle a été fermée.** Les positions (`WindowOptions::x`,

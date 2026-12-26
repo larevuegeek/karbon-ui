@@ -105,6 +105,7 @@ impl UiRuntime {
                         start: p,
                         position: p,
                         active: false,
+                        scroll: None,
                     });
                 self.interaction.focused = Some(id);
                 if let Some((list, index)) = self

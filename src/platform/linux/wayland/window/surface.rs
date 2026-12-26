@@ -16,7 +16,7 @@ pub(super) use crate::{
         vulkan,
     },
     ui::runtime::UiRuntime,
-    window::WindowDescriptor,
+    window::{WindowDescriptor, floating::Proposal},
 };
 
 /// États `xdg_toplevel` utiles.
@@ -333,16 +333,21 @@ impl Window {
     pub fn configure(&mut self, serial: u32) {
         request!(self.xdg, xdg_surface::ACK_CONFIGURE, serial);
         if let Some((width, height, states)) = self.pending.take() {
-            if width > 0 && height > 0 {
-                self.session.width = width.max(self.session.options.min_width.max(1));
-                self.session.height = height.max(self.session.options.min_height.max(1));
-            }
+            let was_tiled = self.session.tiled;
+            let resizing = states.contains(&STATE_RESIZING) || self.session.facts.dragging;
             self.session.maximized = states.contains(&STATE_MAXIMIZED);
             self.session.tiled = self.session.maximized
                 || states.contains(&STATE_FULLSCREEN)
                 || states
                     .iter()
                     .any(|s| (STATE_TILED_LEFT..=STATE_TILED_BOTTOM).contains(s));
+            self.sized(Proposal {
+                size: (width, height),
+                was_tiled,
+                tiled: self.session.tiled,
+                resizing,
+                fixed: !self.session.facts.resizable,
+            });
             self.session
                 .runtime
                 .set_live_resize(states.contains(&STATE_RESIZING));
@@ -357,6 +362,21 @@ impl Window {
         self.configured = true;
         self.acked = true;
         self.session.dirty = true;
+    }
+    /// Taille prise après une proposition du compositeur.
+    fn sized(&mut self, proposal: Proposal) {
+        let before = (self.session.width, self.session.height);
+        let size = self.session.floating.configured(proposal, before);
+        if proposal.tiled {
+            self.session.width = size.0.max(self.session.options.min_width.max(1));
+            self.session.height = size.1.max(self.session.options.min_height.max(1));
+            return;
+        }
+        self.resize_floating(size);
+        // Taille fixe : ses bornes la suivent.
+        if proposal.fixed && (self.session.width, self.session.height) != before {
+            self.announce_limits();
+        }
     }
     /// Mode de décoration choisi par le compositeur.
     pub fn decorated(&mut self, mode: u32) {

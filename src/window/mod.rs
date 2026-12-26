@@ -17,5 +17,9 @@ pub use desktop::{
     MessageAnswer, MessageButtons, MessageIcon, Monitor, Placement, message_box, monitors,
 };
 pub use tray::{TrayEvent, TrayIcon, TrayMenuItem, tray_available};
+#[cfg(any(target_os = "linux", test))]
+pub(crate) mod floating;
+mod topmost;
+pub use topmost::{TopmostSupport, topmost_support};
 mod config;
 pub use config::*;

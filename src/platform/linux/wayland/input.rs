@@ -78,6 +78,9 @@ impl Wayland {
             wl_pointer::EV_BUTTON => {
                 self.seat.serial = event.uint(0);
                 let (button, state) = (event.uint(2), event.uint(3));
+                if state == PRESSED {
+                    self.seat.press_serial = self.seat.serial;
+                }
                 self.button(button, state == PRESSED);
             }
             wl_pointer::EV_AXIS => {

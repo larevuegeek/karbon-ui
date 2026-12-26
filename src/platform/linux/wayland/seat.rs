@@ -44,6 +44,9 @@ pub(super) struct Seat {
     enter_serial: u32,
     /// Numéro du dernier appui (bouton ou touche) : déplacement, menu, presse-papiers.
     pub serial: u32,
+    /// Numéro du dernier bouton enfoncé : au relâchement, le menu de fenêtre n'est accepté
+    /// par GNOME qu'avec lui.
+    pub press_serial: u32,
     pub keyboard_window: Option<WindowId>,
     pub keys: Keys,
     pub scroll: Scroll,
@@ -65,6 +68,7 @@ impl Seat {
             position: PointF { x: 0., y: 0. },
             enter_serial: 0,
             serial: 0,
+            press_serial: 0,
             keyboard_window: None,
             keys: Keys::new(),
             scroll: Scroll::default(),

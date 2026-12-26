@@ -82,11 +82,10 @@ impl UiRuntime {
         let stage = Instant::now();
         crate::ui::styling::set_color_scheme(self.invalidation.colors);
         let (mut root, keys) = self.build_view(context);
-        if self.components.item_drag.take().is_some() {
-            self.interaction.pressed = None;
-            self.interaction.release_pending = true;
-        }
         let layer_changed = self.interaction.layer_focus.changed(&root);
+        if layer_changed {
+            self.cancel_item_drag();
+        }
         // Une couche qui s'ouvre ou se ferme garde la modalité de la dernière
         // interaction. Après la souris (clic sur un bouton de menu, choix d'un élément,
         // clic ailleurs), le focus déplacé n'est pas montré et son aide ne s'affiche
@@ -138,6 +137,9 @@ impl UiRuntime {
             self.interaction.focus_visible = !pointer_close;
             self.interaction.keyboard_pressed = None;
             self.invalidation.semantics();
+        }
+        if !self.item_drag_kept(&root) {
+            self.cancel_item_drag();
         }
         if self.components.retain_rebuilt(&root, &live) {
             self.interaction.release_pending = true;
@@ -310,6 +312,7 @@ impl UiRuntime {
         self.invalidation.repaint |= self.motions.tick(now);
         self.invalidation.repaint |= self.smooth_scroll_tick(now);
         self.invalidation.repaint |= self.pan_settle_tick(now);
+        self.invalidation.repaint |= self.edge_scroll_tick(now);
         self.invalidation.repaint |= self.thaw_hover(now);
         if self.components.tooltips.tick(now) {
             self.invalidation.repaint_semantics();

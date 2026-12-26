@@ -374,6 +374,7 @@ impl UiRuntime {
                     .sync(root, motion_hover, self.interaction.active_press(), now);
             self.refresh_hover();
         }
+        self.edge_scroll_sync(now);
         self.sync_tooltip();
         if self.components.tooltips.measure(text)? {
             self.invalidation.repaint_semantics();

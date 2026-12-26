@@ -237,6 +237,7 @@ pub(super) fn execute(command: WindowCommand, mtm: MainThreadMarker) {
                 window.miniaturize(None);
             }
         }
+        WindowCommand::Action(_, WindowAction::WindowMenu) => {}
         WindowCommand::Action(id, WindowAction::ToggleMaximize) => {
             if let Some(window) = window_of(id) {
                 window.zoom(None);

@@ -7,6 +7,7 @@
 //! jusqu'au prochain réveil demandé (runtime, répétition d'une touche). Les événements du
 //! compositeur sont mis en file par un répartiteur unique (`display.rs`) puis traités ici,
 //! sans emprunt tenu pendant un appel à libwayland.
+mod capabilities;
 mod clipboard;
 mod dispatch;
 mod display;
@@ -21,4 +22,5 @@ mod shm;
 mod tests;
 mod text_input;
 mod window;
+pub(crate) use capabilities::topmost_support;
 pub(crate) use event_loop::*;

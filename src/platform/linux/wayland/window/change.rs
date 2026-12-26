@@ -4,21 +4,27 @@
 //! activation sans jeton : ces changements sont sans effet (`docs/windows.md`). Le
 //! masquage passe par le démappage de la surface (`visibility.rs`).
 use super::{
-    super::{display::request, protocol::xdg_toplevel},
+    super::{
+        display::{Ptr, request},
+        protocol::xdg_toplevel,
+    },
     Window,
 };
-use crate::window::WindowChange;
+use crate::{ui::scene::PointF, window::WindowChange};
 
 impl Window {
     pub fn change(&mut self, change: WindowChange) {
         match change {
             WindowChange::Size { width, height } => {
-                // Agrandie, collée ou en plein écran : la taille appartient au compositeur.
-                if !self.session.tiled {
-                    let (width, height) = self.session.bounded(width, height);
-                    self.session.width = width;
-                    self.session.height = height;
-                    self.session.dirty = true;
+                if self.session.tiled {
+                    // La taille appartient au compositeur : prise quand il la rendra.
+                    self.session.floating.want((width, height));
+                    // Collée à un bord : décollée, comme sous Windows.
+                    if !self.session.maximized && !self.session.facts.fullscreen {
+                        self.set_maximized(false);
+                    }
+                } else {
+                    self.resize_floating((width, height));
                 }
                 if !self.session.facts.resizable {
                     self.announce_limits();
@@ -28,19 +34,11 @@ impl Window {
                 let (width, height) = size.unwrap_or((1, 1));
                 self.session.options.min_width = width;
                 self.session.options.min_height = height;
-                self.announce_limits();
-                self.change(WindowChange::Size {
-                    width: self.session.width,
-                    height: self.session.height,
-                });
+                self.rebound();
             }
             WindowChange::MaxSize(size) => {
                 self.session.facts.max_size = size;
-                self.announce_limits();
-                self.change(WindowChange::Size {
-                    width: self.session.width,
-                    height: self.session.height,
-                });
+                self.rebound();
             }
             // Aucun protocole de proportions : gardées pour le prochain état remis.
             WindowChange::AspectRatio(ratio) => self.session.facts.aspect = ratio,
@@ -78,6 +76,35 @@ impl Window {
             | WindowChange::Center
             | WindowChange::KeepOnScreen => {}
         }
+    }
+    /// Ouvre le menu de fenêtre du compositeur en `at` ; `serial` : appui du bouton.
+    pub fn window_menu(&self, seat: Ptr, serial: u32, at: PointF) {
+        // Masquée (sans rôle) : pas de menu.
+        if self.toplevel.is_null() {
+            return;
+        }
+        request!(
+            self.toplevel,
+            xdg_toplevel::SHOW_WINDOW_MENU,
+            seat,
+            serial,
+            at.x as i32,
+            at.y as i32
+        );
+    }
+    /// Taille d'une fenêtre flottante, ramenée dans ses bornes.
+    pub(super) fn resize_floating(&mut self, (width, height): (i32, i32)) {
+        let size = self.session.bounded(width, height);
+        (self.session.width, self.session.height) = size;
+        self.session.floating.took(size);
+        self.session.dirty = true;
+    }
+    /// Bornes changées : la taille courante y est ramenée si l'application la tient.
+    fn rebound(&mut self) {
+        if !self.session.tiled {
+            self.resize_floating((self.session.width, self.session.height));
+        }
+        self.announce_limits();
     }
     /// Bornes de taille annoncées au compositeur (fixes pour une fenêtre non
     /// redimensionnable ; `0` : pas de maximum).

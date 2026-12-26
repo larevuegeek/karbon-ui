@@ -21,6 +21,7 @@ pub(crate) fn execute_action(window: Hwnd, action: WindowAction) {
             // SAFETY : voir ci-dessus.
             unsafe { ShowWindow(window, command) };
         }
+        WindowAction::WindowMenu => {}
         WindowAction::Close => {
             // SAFETY : destruction demandée sur le thread propriétaire de la fenêtre.
             if unsafe { DestroyWindow(window) } == 0 {

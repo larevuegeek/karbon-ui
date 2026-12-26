@@ -168,6 +168,8 @@ impl X11 {
             WindowAction::ToggleMaximize => {
                 window.set_maximized(&self.connection, !window.session.maximized)
             }
+            // `Topmost` marche : rien à ouvrir.
+            WindowAction::WindowMenu => {}
         }
     }
     pub(super) fn execute(&mut self, command: WindowCommand) {
