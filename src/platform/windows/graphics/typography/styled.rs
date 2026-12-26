@@ -68,24 +68,9 @@ impl Cache {
             unsafe { layout.GetMetrics(&mut metrics) }.check("GetMetrics styled")?;
             let mut overlines = Vec::new();
             if key.decoration.overline && !value.is_empty() {
-                let mut ranges = vec![DWRITE_HIT_TEST_METRICS::default(); value.len().max(1)];
-                let mut count = 0;
-                // SAFETY: tampon de sortie et compteur valides pour la durée de l'appel.
-                unsafe {
-                    layout.HitTestTextRange(
-                        0,
-                        value.len() as u32,
-                        0.,
-                        0.,
-                        Some(&mut ranges),
-                        &mut count,
-                    )
-                }
-                .check("HitTestTextRange overline")?;
                 overlines.extend(
-                    ranges
+                    range_hits(&layout, 0, value.len() as u32)
                         .into_iter()
-                        .take(count as usize)
                         .map(|h| RectF::new(h.left, h.top, h.width, h.height)),
                 );
             }
@@ -110,21 +95,7 @@ impl Cache {
                     tops.push((top, line.baseline));
                     top += line.height;
                 }
-                let mut ranges = vec![DWRITE_HIT_TEST_METRICS::default(); value.len().max(1)];
-                let mut count = 0;
-                // SAFETY: tampon de sortie et compteur valides pour la durée de l'appel.
-                unsafe {
-                    layout.HitTestTextRange(
-                        0,
-                        value.len() as u32,
-                        0.,
-                        0.,
-                        Some(&mut ranges),
-                        &mut count,
-                    )
-                }
-                .check("HitTestTextRange underline")?;
-                for h in ranges.into_iter().take(count as usize) {
+                for h in range_hits(&layout, 0, value.len() as u32) {
                     // Ligne du morceau : la dernière qui commence au-dessus de lui.
                     let baseline = tops
                         .iter()

@@ -1,5 +1,14 @@
 # Changements
 
+## 0.3.57
+
+- **Windows : un texte décoré ne ferme plus la fenêtre.** Un texte à soulignement propre (couleur,
+  décalage ou épaisseur) ou surligné, coupé par une ellipse et mêlant deux sens d'écriture, compte
+  plus de morceaux de ligne que de caractères : `HitTestTextRange` rendait `0x8007007A` et
+  l'application se fermait. Le tampon grandit maintenant à la demande, aussi pour les rectangles
+  des paragraphes enrichis ; si DirectWrite échoue quand même, le texte est dessiné sans son trait
+  (karbon-ui #3).
+
 ## 0.3.56
 
 - **Glisser-déposer : le défilement au bord continue sous un pointeur immobile.** Pendant un

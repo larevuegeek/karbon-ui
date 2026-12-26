@@ -2,6 +2,10 @@
 //! ellipse, limite de lignes) et ellipse de début mesurée.
 use super::*;
 
+/// `ERROR_INSUFFICIENT_BUFFER` : DirectWrite a plus de morceaux de ligne que le tampon.
+const INSUFFICIENT_BUFFER: windows::core::HRESULT = windows::core::HRESULT(0x8007_007A_u32 as i32);
+const MAX_RANGE_HITS: usize = 65_536;
+
 /// Espacement, italique, chiffres tabulaires, ellipse et limite de lignes d'une mise
 /// en page ; renvoie la hauteur conservée quand `line-clamp` coupe des lignes.
 pub(super) fn features(
@@ -71,6 +75,35 @@ pub(super) fn features(
         }
     }
     Ok(None)
+}
+/// Boîtes des morceaux de ligne d'une portion (positions UTF-16). Leur nombre ne se déduit
+/// pas du texte : le tampon grandit à la demande, et un échec ne rend aucune boîte.
+pub(super) fn range_hits(
+    layout: &IDWriteTextLayout,
+    start: u32,
+    length: u32,
+) -> Vec<DWRITE_HIT_TEST_METRICS> {
+    let mut hits = vec![DWRITE_HIT_TEST_METRICS::default(); 8];
+    loop {
+        let mut count = 0;
+        // SAFETY: tampon de sortie et compteur valides pour la durée de l'appel.
+        let result =
+            unsafe { layout.HitTestTextRange(start, length, 0., 0., Some(&mut hits), &mut count) };
+        match result {
+            Ok(()) => {
+                hits.truncate(count as usize);
+                return hits;
+            }
+            Err(error) if error.code() == INSUFFICIENT_BUFFER && hits.len() < MAX_RANGE_HITS => {
+                let size = (count as usize).max(hits.len() * 2).min(MAX_RANGE_HITS);
+                hits.resize(size, DWRITE_HIT_TEST_METRICS::default());
+            }
+            Err(error) => {
+                eprintln!("karbon-ui: text range boxes unavailable: {error}");
+                return Vec::new();
+            }
+        }
+    }
 }
 /// Largeur naturelle (sans retour à la ligne) d'un texte au format de `key`.
 fn natural_width(

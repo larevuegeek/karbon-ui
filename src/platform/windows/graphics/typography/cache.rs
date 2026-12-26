@@ -1,5 +1,5 @@
 pub(super) use super::super::*;
-pub(super) use super::attributes::{features, start_cut};
+pub(super) use super::attributes::{features, range_hits, start_cut};
 pub(super) use super::rich::{RichEntry, RichKey};
 pub(super) use crate::ui::{
     element::SizeF,

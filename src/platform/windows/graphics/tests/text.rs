@@ -219,6 +219,59 @@ fn rich_paragraphs_wrap_hit_test_ranges_and_draw_span_colors() {
         .count();
     assert!(reds > 20 && whites > 20, "{reds} {whites}");
 }
+/// DirectWrite peut rendre plus de morceaux de ligne que le texte n'a d'unités UTF-16
+/// (deux sens d'écriture et une ellipse) : la fenêtre se fermait (karbon-ui #3).
+#[test]
+fn decorated_text_accepts_any_number_of_line_fragments() {
+    use crate::ui::styling::text::{DecorationStyle, RichParagraph};
+    let mut renderer = Renderer::new(RenderMode::Software).unwrap();
+    let format = TextFormat {
+        decoration: TextDecoration {
+            underline: true,
+            overline: true,
+            line_through: false,
+        },
+        decoration_style: DecorationStyle {
+            color: Some(Color::rgb(255, 0, 0)),
+            ..Default::default()
+        },
+        ..TextFormat::new(Default::default(), Font::system(false), 16.)
+    };
+    let mixed = "a\u{200f}b";
+    let trimmed = TextFormat {
+        ellipsis: true,
+        ..format
+    };
+    let mut draw = |text: &str, format, width, height, wrap| {
+        let mut scene = Scene::new(Color::rgb(0, 0, 0));
+        scene.commands.push(DrawCommand::FormattedText {
+            rect: RectF::new(0., 0., width, height),
+            text: Arc::from(text),
+            format,
+            color: Color::rgb(255, 255, 255),
+            wrap,
+        });
+        renderer.render(&scene, 60, 600, 1.).unwrap()
+    };
+    draw(mixed, trimmed, 10., 30., false);
+    // Plus de lignes que la taille de départ du tampon : toutes sont soulignées.
+    let lines = 20;
+    let pixels = draw(&vec!["iii"; lines].join("\n"), format, 60., 600., true);
+    let red = |y: usize| {
+        pixels[y * 60 * 4..(y + 1) * 60 * 4]
+            .chunks(4)
+            .any(|p| p[2] > 150 && p[1] < 60 && p[0] < 60)
+    };
+    let bands = (1..600).filter(|&y| red(y) && !red(y - 1)).count();
+    assert!(bands >= lines, "{bands} bandes");
+    let paragraph = RichParagraph {
+        text: Arc::from("a b c d e f g h i j k l"),
+        format: TextFormat::new(Default::default(), Font::system(false), 16.),
+        spans: Vec::new(),
+    };
+    let rects = renderer.rich_text_rects(&paragraph, 1., 0..23).unwrap();
+    assert!(rects.len() >= 12, "{}", rects.len());
+}
 pub(super) fn verify_typography(mode: RenderMode) {
     let mut renderer = Renderer::new(mode).unwrap();
     let format = TextFormat {

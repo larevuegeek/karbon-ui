@@ -272,18 +272,8 @@ impl Cache {
         if length == 0 {
             return Ok(Vec::new());
         }
-        let mut hits = vec![DWRITE_HIT_TEST_METRICS::default(); length as usize + 1];
-        let mut count = 0;
-        // SAFETY: tampon de sortie et compteur valides pour la durée de l'appel.
-        unsafe {
-            entry
-                .layout
-                .HitTestTextRange(start, length, 0., 0., Some(&mut hits), &mut count)
-        }
-        .check("HitTestTextRange rich")?;
-        Ok(hits
+        Ok(range_hits(&entry.layout, start, length)
             .into_iter()
-            .take(count as usize)
             .map(|h| RectF::new(h.left, h.top, h.width, h.height))
             .collect())
     }
