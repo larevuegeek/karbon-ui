@@ -13,16 +13,19 @@ use super::{
     dwm, shadow, state,
 };
 use crate::window::{
-    ResizeEdge, WindowChange, WindowState,
+    ResizeEdge, WindowChange, WindowOptions, WindowState,
     change::{
-        Edges, ScreenRect, anchored, bound_size, centered, constrain_aspect, grip_size,
-        invalid_change, keep_on_screen,
+        Edges, ScreenRect, anchored, bound_size, centered, constrain_aspect, fit_size, grip_size,
+        invalid_change, keep_on_screen, window_room,
     },
 };
 use std::cell::Cell;
 use windows_sys::Win32::{
-    Foundation::RECT,
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
+    Foundation::{POINT, RECT},
+    Graphics::Gdi::{
+        GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO,
+        MonitorFromPoint, MonitorFromRect, MonitorFromWindow,
+    },
     UI::{
         HiDpi::GetDpiForSystem,
         WindowsAndMessaging::{
@@ -75,6 +78,9 @@ pub(crate) fn window_rect(window: Hwnd) -> Option<RECT> {
 fn monitor_area(window: Hwnd, work: bool) -> Option<RECT> {
     // SAFETY : simple requête sur une fenêtre de ce thread.
     let monitor = unsafe { MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) };
+    area_of(monitor, work)
+}
+fn area_of(monitor: HMONITOR, work: bool) -> Option<RECT> {
     let mut info = MONITORINFO {
         cbSize: std::mem::size_of::<MONITORINFO>() as u32,
         ..Default::default()
@@ -93,6 +99,45 @@ fn screen_rect(rect: RECT) -> ScreenRect {
         height: rect.bottom - rect.top,
     }
 }
+/// Rectangle d'ouverture (pixels physiques) : une fenêtre ordinaire plus grande que la
+/// zone de travail de son écran y est réduite et ramenée.
+pub(super) fn opening_rect(options: &WindowOptions, rect: ScreenRect) -> ScreenRect {
+    if !options.fits_screen() {
+        return rect;
+    }
+    let native = RECT {
+        left: rect.x,
+        top: rect.y,
+        right: rect.x + rect.width,
+        bottom: rect.y + rect.height,
+    };
+    // SAFETY : simples requêtes ; `native` est lue pendant l'appel.
+    let at = |x, y| unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONULL) };
+    let corners = (
+        at(native.left, native.top),
+        at(native.right - 1, native.bottom - 1),
+    );
+    // Étendue sur deux écrans par l'utilisateur : laissée ainsi.
+    if !corners.0.is_null() && !corners.1.is_null() && corners.0 != corners.1 {
+        return rect;
+    }
+    // SAFETY : idem.
+    let monitor = unsafe { MonitorFromRect(&native, MONITOR_DEFAULTTONEAREST) };
+    let Some(area) = area_of(monitor, true).map(screen_rect) else {
+        return rect;
+    };
+    let (width, height) = fit_size((rect.width, rect.height), Some((area.width, area.height)));
+    if (width, height) == (rect.width, rect.height) {
+        return rect;
+    }
+    let fitted = ScreenRect {
+        width,
+        height,
+        ..rect
+    };
+    let (x, y) = keep_on_screen(fitted, area);
+    ScreenRect { x, y, ..fitted }
+}
 fn set_window_pos(window: Hwnd, after: Hwnd, rect: (i32, i32, i32, i32), flags: u32) {
     // SAFETY : fenêtre de ce thread ; aucun pointeur transmis.
     if unsafe { SetWindowPos(window, after, rect.0, rect.1, rect.2, rect.3, flags) } == 0 {
@@ -110,17 +155,28 @@ fn move_to(window: Hwnd, (x, y): (i32, i32)) {
         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
     );
 }
-/// Taille logique bornée par la taille minimale et maximale de la fenêtre courante.
-fn bounded(width: i32, height: i32) -> (i32, i32) {
+/// Taille minimale logique de la fenêtre courante, réduite à la zone de travail : plus
+/// grande, la fenêtre agrandie passerait sous la barre des tâches.
+pub(crate) fn min_size(window: Hwnd) -> (i32, i32) {
     let options = state::options();
+    let area = || monitor_area(window, true).map(screen_rect);
+    let room = options.fits_screen().then(area).flatten();
+    fit_size(
+        (options.min_width, options.min_height),
+        room.map(|area| window_room(area, scale(window), false)),
+    )
+}
+/// Taille logique bornée par la taille minimale et maximale de la fenêtre courante.
+fn bounded(window: Hwnd, width: i32, height: i32) -> (i32, i32) {
+    let min = min_size(window);
     let (max_width, max_height) = MAX_SIZE.with(Cell::get).unwrap_or((i32::MAX, i32::MAX));
     (
-        width.min(max_width).max(options.min_width),
-        height.min(max_height).max(options.min_height),
+        width.min(max_width).max(min.0),
+        height.min(max_height).max(min.1),
     )
 }
 fn resize(window: Hwnd, width: i32, height: i32) {
-    let (width, height) = bounded(width, height);
+    let (width, height) = bounded(window, width, height);
     let scale = scale(window);
     set_window_pos(
         window,
@@ -140,7 +196,7 @@ fn enforce_bounds(window: Hwnd) {
         let scale = scale(window);
         let width = (area.right as f32 / scale).round() as i32;
         let height = (area.bottom as f32 / scale).round() as i32;
-        if bounded(width, height) != (width, height) {
+        if bounded(window, width, height) != (width, height) {
             resize(window, width, height);
         }
     }
@@ -372,13 +428,13 @@ pub(crate) fn notify(window: Hwnd) {
 /// Bornes de la fenêtre courante en pixels physiques : taille minimale, maximale.
 fn physical_limits(window: Hwnd) -> ((i32, i32), (i32, i32)) {
     let scale = scale(window);
-    let options = state::options();
+    let min = min_size(window);
     let max = MAX_SIZE
         .with(Cell::get)
         .unwrap_or((i32::MAX / 4, i32::MAX / 4));
     let physical = |v: i32| (v as f32 * scale).round() as i32;
     (
-        (physical(options.min_width), physical(options.min_height)),
+        (physical(min.0), physical(min.1)),
         (physical(max.0), physical(max.1)),
     )
 }

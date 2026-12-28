@@ -428,3 +428,53 @@ fn a_window_opened_hidden_tells_when_it_is_shown_and_hidden() {
     // SAFETY : fenêtre de ce thread, détruite une fois.
     unsafe { DestroyWindow(window) };
 }
+
+#[test]
+fn an_ordinary_window_opens_and_shrinks_within_the_work_area() {
+    let (_apartment, session) = session();
+    let open = |id: u64, transparent: bool, commands: &Rc<RefCell<Vec<WindowCommand>>>| {
+        let options = WindowOptions {
+            title: "Karbon UI - plus grande que l'écran",
+            x: 0,
+            y: 0,
+            width: 9000,
+            height: 8000,
+            min_width: 8500,
+            min_height: 7500,
+            transparent,
+            renderer: RenderMode::Software,
+            ..WindowOptions::DEFAULT
+        };
+        let app = Watcher {
+            commands: Rc::clone(commands),
+            states: Rc::default(),
+        };
+        let descriptor = WindowDescriptor::new(WindowId(id), options, app);
+        session.open(descriptor, false).unwrap()
+    };
+    let monitors = crate::window::monitors().unwrap();
+    let commands = Rc::new(RefCell::new(Vec::new()));
+    let window = open(1, false, &commands);
+    let (width, height) = client_size(window);
+    let main = monitors[0].work_area;
+    // Coin opposé hors de tout écran (9000 × 8000) : réduite à l'écran principal.
+    assert_eq!((width, height), (main.2, main.3));
+    // Le minimum cède aussi : le relever ne fait pas ressortir la fenêtre.
+    commands.borrow_mut().push(WindowCommand::Change(
+        WindowId(1),
+        WindowChange::MinSize(Some((8500, 7500))),
+    ));
+    session.commands(false).unwrap();
+    let (width, height) = client_size(window);
+    assert!(
+        width <= main.2 && height <= main.3,
+        "{width} × {height}, {main:?}"
+    );
+    // Une surimpression transparente garde la taille demandée.
+    let overlay = open(2, true, &Rc::default());
+    assert!(client_size(overlay).1 > main.3);
+    for window in [window, overlay] {
+        // SAFETY : fenêtres de ce thread, détruites une fois.
+        unsafe { DestroyWindow(window) };
+    }
+}

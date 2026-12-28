@@ -16,7 +16,7 @@ pub(super) use crate::{
         vulkan,
     },
     ui::runtime::UiRuntime,
-    window::{WindowDescriptor, floating::Proposal},
+    window::{WindowDescriptor, change::fit_size, floating::Proposal},
 };
 
 /// États `xdg_toplevel` utiles.
@@ -329,11 +329,25 @@ impl Window {
             .collect();
         self.pending = Some((width, height, states));
     }
+    /// `xdg_toplevel.configure_bounds` : place disponible à l'écran (nulle : inconnue).
+    pub fn bounds(&mut self, (width, height): (i32, i32)) {
+        let known = self.session.options.fits_screen() && width > 0 && height > 0;
+        let room = known.then_some((width, height));
+        if room != self.session.facts.room {
+            self.session.facts.room = room;
+            self.announce_limits();
+        }
+    }
     /// `xdg_surface.configure` : la configuration annoncée est confirmée et appliquée.
     pub fn configure(&mut self, serial: u32) {
         request!(self.xdg, xdg_surface::ACK_CONFIGURE, serial);
         if let Some((width, height, states)) = self.pending.take() {
             let was_tiled = self.session.tiled;
+            // Premier affichage : taille de l'application, réduite à la place disponible.
+            if !self.configured && !was_tiled && self.session.facts.resizable {
+                let size = (self.session.width, self.session.height);
+                self.resize_floating(fit_size(size, self.session.facts.room));
+            }
             let resizing = states.contains(&STATE_RESIZING) || self.session.facts.dragging;
             self.session.maximized = states.contains(&STATE_MAXIMIZED);
             self.session.tiled = self.session.maximized
@@ -368,8 +382,9 @@ impl Window {
         let before = (self.session.width, self.session.height);
         let size = self.session.floating.configured(proposal, before);
         if proposal.tiled {
-            self.session.width = size.0.max(self.session.options.min_width.max(1));
-            self.session.height = size.1.max(self.session.options.min_height.max(1));
+            let min = self.session.minimum();
+            self.session.width = size.0.max(min.0);
+            self.session.height = size.1.max(min.1);
             return;
         }
         self.resize_floating(size);

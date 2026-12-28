@@ -101,11 +101,13 @@ pub struct WindowOptions {
     pub x: i32,
     /// Initial vertical position of the window (ignored under Wayland).
     pub y: i32,
-    /// Initial width; must be positive.
+    /// Initial width; must be positive. An ordinary window larger than the work area of
+    /// its display (the screen without the taskbar) opens at the size that fits.
     pub width: i32,
-    /// Initial height; must be positive.
+    /// Initial height; must be positive. Reduced like the width when it does not fit.
     pub height: i32,
-    /// Minimum width the user can resize to; must be positive.
+    /// Minimum width the user can resize to; must be positive. On Windows and Linux, the
+    /// minimum gives way when the work area is smaller.
     pub min_width: i32,
     /// Minimum height the user can resize to; must be positive.
     pub min_height: i32,
@@ -187,6 +189,12 @@ impl WindowOptions {
         title_bar: true,
         icon: None,
     };
+    /// Fenêtre ordinaire, gardée dans la zone de travail. Une surimpression transparente
+    /// ou une fenêtre surgissante peut couvrir la barre des tâches exprès.
+    #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+    pub(crate) fn fits_screen(&self) -> bool {
+        self.activate && self.taskbar && !self.transparent
+    }
 }
 
 /// Rendering backend of a window.

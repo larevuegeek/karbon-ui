@@ -121,10 +121,10 @@ pub(super) unsafe fn min_max_info(window: Hwnd, lparam: isize) -> isize {
     // Les autres limites conservent les valeurs proposées par Windows.
     // SAFETY : pour WM_GETMINMAXINFO, lparam pointe vers un MINMAXINFO modifiable.
     let limits = unsafe { &mut *(lparam as *mut MINMAXINFO) };
-    let options = state::options();
+    let min = change::min_size(window);
     let scale = scale(window);
-    limits.ptMinTrackSize.x = (options.min_width as f32 * scale).ceil() as i32;
-    limits.ptMinTrackSize.y = (options.min_height as f32 * scale).ceil() as i32;
+    limits.ptMinTrackSize.x = (min.0 as f32 * scale).ceil() as i32;
+    limits.ptMinTrackSize.y = (min.1 as f32 * scale).ceil() as i32;
     if let Some((width, height)) = change::max_track_size(window) {
         limits.ptMaxTrackSize.x = width;
         limits.ptMaxTrackSize.y = height;

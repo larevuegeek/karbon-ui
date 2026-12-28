@@ -117,6 +117,12 @@ fenêtre quand `visible && focused && !minimized`, sinon demande `Focus`.
 dans la barre système) ; `Visible(true)` ou `Focus` la montre. `WindowOptions::taskbar: false` ouvre une fenêtre qui prend le focus
 sans bouton dans la barre des tâches ni dans Alt+Tab (Windows ; ignoré ailleurs).
 
+Une fenêtre ordinaire (activée, dans la barre des tâches, non transparente) plus grande que la
+zone de travail s'ouvre à la taille qui y tient, et son minimum cède si la zone est plus petite.
+La zone vient de `_NET_WORKAREA` sous X11 (tous les écrans ensemble), de `configure_bounds` sous
+Wayland s'il est envoyé, de l'écran de la fenêtre sous Windows. Sous macOS, AppKit réduit la
+hauteur à l'ouverture, le minimum reste tel quel.
+
 Un changement incohérent (taille nulle ou négative, proportion nulle) est une erreur de
 programmation : `Error::InvalidWindowOptions`, comme des options invalides à l’ouverture.
 

@@ -432,6 +432,19 @@ impl Connection {
         let text = String::from_utf8_lossy(&resources);
         dpi_scale(&text).unwrap_or(1.)
     }
+    /// Demande les changements de propriétés de la racine (`_NET_WORKAREA`).
+    pub fn watch_root(&self) {
+        let events = XCB_EVENT_MASK_PROPERTY_CHANGE;
+        // SAFETY : racine de cette connexion ; valeur locale lue pendant l'appel.
+        unsafe {
+            (self.xcb.xcb_change_window_attributes)(
+                self.raw,
+                self.root,
+                XCB_CW_EVENT_MASK,
+                (&raw const events).cast(),
+            )
+        };
+    }
     pub fn flush(&self) {
         // SAFETY : connexion valide.
         unsafe { (self.xcb.xcb_flush)(self.raw) };

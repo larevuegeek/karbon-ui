@@ -86,7 +86,7 @@ impl DragEvent {
     /// its middle), `None` for an element of no size.
     pub fn fraction(&self) -> Option<(f32, f32)> {
         (self.width > 0. && self.height > 0.)
-            .then(|| (self.local_x / self.width, self.local_y / self.height))
+            .then_some((self.local_x / self.width, self.local_y / self.height))
     }
 }
 

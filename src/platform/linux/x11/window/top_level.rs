@@ -10,7 +10,7 @@ pub(super) use crate::{
         vulkan,
     },
     ui::runtime::UiRuntime,
-    window::WindowDescriptor,
+    window::{WindowDescriptor, WindowOptions, change::fit_size},
 };
 pub(super) use std::rc::Rc;
 
@@ -58,6 +58,15 @@ impl Window {
                 reason: reason.into(),
             });
         }
+        // Ouverte dans la zone de travail : le gestionnaire place la fenêtre, il ne la
+        // réduit pas.
+        let room = change::room(connection, &options);
+        let (width, height) = fit_size((options.width, options.height), room);
+        let options = WindowOptions {
+            width,
+            height,
+            ..options
+        };
         let mut renderer = Renderer::new()?;
         renderer.follow_desktop();
         renderer.load_fonts(application.fonts())?;
@@ -126,6 +135,7 @@ impl Window {
             origin: std::cell::Cell::new(None),
         };
         this.session.scale = scale;
+        this.session.facts.room = room;
         this.session.server_decorated = this.session.options.title_bar;
         this.session.physical = Some((width as usize, height as usize));
         this.properties(connection);

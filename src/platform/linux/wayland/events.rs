@@ -51,6 +51,12 @@ impl Wayland {
                         w.propose(width, height, event.array(2));
                     }
                 }
+                xdg_toplevel::EV_CONFIGURE_BOUNDS => {
+                    let bounds = (event.int(0), event.int(1));
+                    if let Some(w) = self.window_by(|w| w.toplevel == target) {
+                        w.bounds(bounds);
+                    }
+                }
                 xdg_toplevel::EV_WM_CAPABILITIES => {
                     super::capabilities::announced(event.array(0));
                 }

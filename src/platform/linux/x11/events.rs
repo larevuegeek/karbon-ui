@@ -73,6 +73,12 @@ impl X11 {
                     let e = &*event.cast::<xcb_property_notify_event_t>();
                     // Morceau suivant d'un texte servi par morceaux.
                     self.clipboard.property_changed(&self.connection, e);
+                    let root = self.connection.root;
+                    if e.window == root && e.atom == self.connection.atoms.net_workarea {
+                        for w in &mut self.windows {
+                            w.work_area_changed(&self.connection);
+                        }
+                    }
                     if e.atom == self.connection.atoms.net_wm_state {
                         let connection = &self.connection;
                         if let Some(w) = self.windows.iter_mut().find(|w| w.window == e.window) {

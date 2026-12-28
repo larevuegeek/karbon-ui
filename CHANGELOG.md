@@ -1,5 +1,20 @@
 # Changements
 
+## 0.3.58
+
+- **Petits écrans : une fenêtre s'ouvre dans la zone de travail.** Plus grande que l'écran sans la
+  barre des tâches, elle s'ouvrait avec le bas caché, et une taille minimale plus grande que cette
+  zone empêchait de l'agrandir (xfwm4) et de la réduire. La taille d'ouverture est maintenant
+  réduite à la place disponible, et le minimum annoncé au système ne la dépasse plus. Une taille
+  enregistrée sur un plus grand écran est ramenée de la même façon.
+  - X11 : zone lue dans `_NET_WORKAREA` (l'écran entier sans elle) et suivie quand elle change ;
+    `WindowChange::Size` y est borné aussi. Avec plusieurs écrans, elle les couvre tous.
+  - Wayland : place donnée par `xdg_toplevel.configure_bounds`, si le compositeur l'envoie.
+  - Windows : zone de travail de l'écran où s'ouvre la fenêtre ; une fenêtre étendue sur deux
+    écrans garde sa taille.
+  - Inchangés : macOS, les fenêtres non redimensionnables, transparentes, sans activation ou hors
+    de la barre des tâches.
+
 ## 0.3.57
 
 - **Windows : un texte décoré ne ferme plus la fenêtre.** Un texte à soulignement propre (couleur,

@@ -6,8 +6,8 @@ use super::{super::connection::Connection, Window};
 use crate::{
     platform::linux::ffi::xcb::*,
     window::{
-        WindowChange,
-        change::{ScreenRect, centered, keep_on_screen},
+        WindowChange, WindowOptions,
+        change::{ScreenRect, centered, declared_work_area, fit_size, keep_on_screen, window_room},
     },
 };
 
@@ -27,7 +27,11 @@ impl Window {
         let pixels = |v: i32| (v as f32 * scale).round() as i32;
         match change {
             WindowChange::Size { width, height } => {
-                let (width, height) = self.session.bounded(width, height);
+                let mut size = (width, height);
+                if self.session.facts.resizable {
+                    size = fit_size(size, self.session.facts.room);
+                }
+                let (width, height) = self.session.bounded(size.0, size.1);
                 if !self.session.facts.resizable {
                     // La taille fixe suit la nouvelle taille.
                     self.session.width = width;
@@ -144,6 +148,14 @@ impl Window {
         }
         connection.flush();
     }
+    /// `_NET_WORKAREA` a changé (écran, barre des tâches) : minimum annoncé à nouveau.
+    pub fn work_area_changed(&mut self, connection: &Connection) {
+        let room = room(connection, &self.session.options);
+        if room != self.session.facts.room {
+            self.session.facts.room = room;
+            self.size_hints(connection);
+        }
+    }
     /// Lit la position de la fenêtre pour l'état remis à l'application.
     pub fn locate(&mut self, connection: &Connection) {
         if let Some((x, y)) = self.origin(connection) {
@@ -201,7 +213,14 @@ impl Window {
     }
 }
 
-/// Zone de travail du bureau courant (`_NET_WORKAREA`), sinon l'écran entier, en pixels.
+/// Place d'une fenêtre ordinaire dans la zone de travail, en unités logiques. Plusieurs
+/// écrans : la zone les couvre tous, la fenêtre peut être sur n'importe lequel.
+pub(super) fn room(connection: &Connection, options: &WindowOptions) -> Option<(i32, i32)> {
+    let area = || window_room(work_area(connection), connection.scale, options.title_bar);
+    options.fits_screen().then(area)
+}
+
+/// Zone de travail du bureau (`_NET_WORKAREA`), sinon l'écran entier, en pixels.
 fn work_area(connection: &Connection) -> ScreenRect {
     let values: Vec<i32> = connection
         .property(connection.root, connection.atoms.net_workarea)
@@ -210,23 +229,11 @@ fn work_area(connection: &Connection) -> ScreenRect {
         .iter()
         .map(|c| i32::from_ne_bytes(*c))
         .collect();
-    if let [x, y, width, height, ..] = values[..]
-        && width > 0
-        && height > 0
-    {
-        return ScreenRect {
-            x,
-            y,
-            width,
-            height,
-        };
-    }
     // SAFETY : écran de la connexion, valide tant qu'elle vit.
     let screen = unsafe { &*connection.screen };
-    ScreenRect {
-        x: 0,
-        y: 0,
-        width: i32::from(screen.width_in_pixels),
-        height: i32::from(screen.height_in_pixels),
-    }
+    let whole = (
+        i32::from(screen.width_in_pixels),
+        i32::from(screen.height_in_pixels),
+    );
+    declared_work_area(&values, whole)
 }

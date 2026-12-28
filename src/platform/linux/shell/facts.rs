@@ -1,7 +1,7 @@
 //! État de la fenêtre vu par le système (position, plein écran, bornes de taille), remis
 //! à l'application par `Application::window_changed` ; commun aux boucles Wayland et X11.
 use super::session::Session;
-use crate::window::{ResizeEdge, WindowState};
+use crate::window::{ResizeEdge, WindowState, change::fit_size};
 
 /// Ce que le moteur sait de la fenêtre en plus de sa taille et de son échelle.
 pub(in crate::platform::linux) struct Facts {
@@ -19,6 +19,9 @@ pub(in crate::platform::linux) struct Facts {
     /// Taille maximale et proportions imposées (unités logiques).
     pub max_size: Option<(i32, i32)>,
     pub aspect: Option<(u32, u32)>,
+    /// Place à l'écran d'une fenêtre ordinaire (`fits_screen`), en unités logiques ;
+    /// `None` : inconnue, ou sans objet.
+    pub room: Option<(i32, i32)>,
     /// Dernier état remis à l'application.
     reported: Option<WindowState>,
 }
@@ -34,30 +37,35 @@ impl Default for Facts {
             dragging: false,
             max_size: None,
             aspect: None,
+            room: None,
             reported: None,
         }
     }
 }
 impl Session {
+    /// Taille minimale de l'application, réduite à la place disponible : plus grande, le
+    /// gestionnaire refuserait d'agrandir la fenêtre (xfwm4, `clientNewMaxSize`).
+    pub fn minimum(&self) -> (i32, i32) {
+        let min = (
+            self.options.min_width.max(1),
+            self.options.min_height.max(1),
+        );
+        fit_size(min, self.facts.room)
+    }
     /// Taille logique bornée par la taille minimale et maximale.
     pub fn bounded(&self, width: i32, height: i32) -> (i32, i32) {
         let (max_width, max_height) = self.facts.max_size.unwrap_or((i32::MAX, i32::MAX));
+        let (min_width, min_height) = self.minimum();
         (
-            width.min(max_width).max(self.options.min_width.max(1)),
-            height.min(max_height).max(self.options.min_height.max(1)),
+            width.min(max_width).max(min_width),
+            height.min(max_height).max(min_height),
         )
     }
     /// Bornes de taille annoncées au système : fixes (`min = max = taille`) quand la
     /// fenêtre n'est pas redimensionnable.
     pub fn size_limits(&self) -> ((i32, i32), Option<(i32, i32)>) {
         if self.facts.resizable {
-            (
-                (
-                    self.options.min_width.max(1),
-                    self.options.min_height.max(1),
-                ),
-                self.facts.max_size,
-            )
+            (self.minimum(), self.facts.max_size)
         } else {
             // Agrandie : la taille fixe annoncée est celle qu'elle aura ensuite.
             let (width, height) = self.floating.wanted().unwrap_or((self.width, self.height));

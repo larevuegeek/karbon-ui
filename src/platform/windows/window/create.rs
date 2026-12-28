@@ -5,7 +5,7 @@ use super::super::{
     graphics::Renderer,
     present::composition::{self, Path, Presenter},
 };
-use crate::window::WindowOptions;
+use crate::window::{WindowOptions, change::ScreenRect};
 use std::{
     ptr::{null, null_mut},
     sync::OnceLock,
@@ -113,6 +113,16 @@ fn create_window(options: WindowOptions, path: Path) -> crate::Result<Hwnd> {
         } else {
             0
         };
+    let pixels = |v: i32| (v as f32 * scale).round() as i32;
+    let rect = super::change::opening_rect(
+        &options,
+        ScreenRect {
+            x: pixels(options.x),
+            y: pixels(options.y),
+            width: pixels(options.width),
+            height: pixels(options.height),
+        },
+    );
     // SAFETY : les textes et la classe restent valides pendant cet appel.
     let window = unsafe {
         CreateWindowExW(
@@ -120,10 +130,10 @@ fn create_window(options: WindowOptions, path: Path) -> crate::Result<Hwnd> {
             class_name.as_ptr(),
             title.as_ptr(),
             WS_POPUP | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX,
-            (options.x as f32 * scale).round() as i32,
-            (options.y as f32 * scale).round() as i32,
-            (options.width as f32 * scale).round() as i32,
-            (options.height as f32 * scale).round() as i32,
+            rect.x,
+            rect.y,
+            rect.width,
+            rect.height,
             null_mut(),
             null_mut(),
             instance,

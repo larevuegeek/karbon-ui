@@ -139,6 +139,49 @@ pub(crate) fn centered(width: i32, height: i32, area: ScreenRect) -> (i32, i32) 
     )
 }
 
+/// Zone de travail d'après `_NET_WORKAREA` (x, y, largeur, hauteur du premier bureau) ;
+/// absente ou vide : l'écran entier, `screen`.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn declared_work_area(values: &[i32], screen: (i32, i32)) -> ScreenRect {
+    match *values {
+        [x, y, width, height, ..] if width > 0 && height > 0 => ScreenRect {
+            x,
+            y,
+            width,
+            height,
+        },
+        _ => ScreenRect {
+            x: 0,
+            y: 0,
+            width: screen.0,
+            height: screen.1,
+        },
+    }
+}
+
+/// Place gardée pour le cadre du gestionnaire de fenêtres (bords, barre de titre), dont
+/// la taille n'est connue qu'une fois la fenêtre affichée. Unités logiques.
+const FRAME: (i32, i32) = (12, 40);
+
+/// Plus grande zone client qui tient dans `area` (pixels), en unités logiques ;
+/// `framed` : le système ajoute un cadre autour.
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+pub(crate) fn window_room(area: ScreenRect, scale: f32, framed: bool) -> (i32, i32) {
+    let frame = if framed { FRAME } else { (0, 0) };
+    // Arrondi vers le bas, sans perdre une unité sur une division qui tombe juste.
+    let logical = |v: i32| (f64::from(v) / f64::from(scale.max(0.01)) + 1e-3) as i32;
+    (
+        (logical(area.width) - frame.0).max(1),
+        (logical(area.height) - frame.1).max(1),
+    )
+}
+
+/// `size` réduite à la place `room`, côté par côté ; inchangée si la place est inconnue.
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+pub(crate) fn fit_size(size: (i32, i32), room: Option<(i32, i32)>) -> (i32, i32) {
+    room.map_or(size, |room| (size.0.min(room.0), size.1.min(room.1)))
+}
+
 /// Bords saisis pendant un redimensionnement à la souris.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
@@ -328,6 +371,63 @@ mod tests {
     fn centered_uses_the_work_area_origin() {
         assert_eq!(centered(1280, 900, AREA), (320, 70));
         assert_eq!(centered(400, 300, window(1920, 40, 1280, 984)), (2360, 382));
+    }
+    /// Taille d'ouverture et minimum (1280 × 900, 1024 × 560) sur un écran.
+    fn opened(area: ScreenRect, scale: f32, framed: bool) -> [(i32, i32); 2] {
+        let room = Some(window_room(area, scale, framed));
+        [fit_size((1280, 900), room), fit_size((1024, 560), room)]
+    }
+    #[test]
+    fn a_window_opens_inside_the_work_area() {
+        // 1366 × 768, barre des tâches de 40 : le bas de la fenêtre reste visible.
+        let laptop = window(0, 0, 1366, 728);
+        assert_eq!(opened(laptop, 1., false), [(1280, 728), (1024, 560)]);
+        // Barre de titre du gestionnaire : sa place est gardée.
+        assert_eq!(opened(laptop, 1., true), [(1280, 688), (1024, 560)]);
+        // 1024 × 600 : le minimum cède aussi, sinon la fenêtre ne s'agrandit pas.
+        let netbook = window(0, 48, 1024, 552);
+        assert_eq!(opened(netbook, 1., false), [(1024, 552), (1024, 552)]);
+        // Grand écran, ou place inconnue : rien ne change.
+        assert_eq!(opened(AREA, 1., false), [(1280, 900), (1024, 560)]);
+        assert_eq!(fit_size((1280, 900), None), (1280, 900));
+    }
+    #[test]
+    fn the_room_is_in_logical_units() {
+        // Mêmes 1366 × 728 pixels à 150 % : 910 × 485 unités.
+        let laptop = window(0, 0, 1366, 728);
+        assert_eq!(opened(laptop, 1.5, false), [(910, 485), (910, 485)]);
+        for scale in [1., 1.2, 1.25, 1.5, 1.75, 2.] {
+            let (width, height) = window_room(laptop, scale, false);
+            let pixels = |v: i32| (v as f32 * scale).round() as i32;
+            assert!(pixels(width) <= 1366 && pixels(height) <= 728, "{scale}");
+        }
+        // Division juste : aucune unité perdue.
+        assert_eq!(window_room(AREA, 1.2, false).0, 1600);
+    }
+    #[test]
+    fn the_work_area_falls_back_to_the_whole_screen() {
+        let screen = (1366, 768);
+        let whole = window(0, 0, 1366, 768);
+        assert_eq!(declared_work_area(&[], screen), whole);
+        assert_eq!(declared_work_area(&[0, 0, 0, 0], screen), whole);
+        assert_eq!(declared_work_area(&[0, 24, 1366], screen), whole);
+        // Un quadruplet par bureau : le premier.
+        let desktops = [0, 24, 1366, 704, 0, 0, 1366, 768];
+        assert_eq!(
+            declared_work_area(&desktops, screen),
+            window(0, 24, 1366, 704)
+        );
+    }
+    #[test]
+    fn two_screens_share_one_work_area() {
+        // 1366 × 768 et 1920 × 1080 côte à côte : `_NET_WORKAREA` les couvre tous deux.
+        let both = declared_work_area(&[0, 0, 3286, 1040], (3286, 1080));
+        assert_eq!(opened(both, 1., false), [(1280, 900), (1024, 560)]);
+        // Une fenêtre du second écran, plus large que le premier, garde sa taille et sa place.
+        let second = window(1400, 60, 1800, 960);
+        let room = Some(window_room(both, 1., false));
+        assert_eq!(fit_size((second.width, second.height), room), (1800, 960));
+        assert_eq!(keep_on_screen(second, both), (1400, 60));
     }
     #[test]
     fn aspect_ratio_follows_the_dragged_edges() {

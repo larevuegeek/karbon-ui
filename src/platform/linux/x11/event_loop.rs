@@ -63,6 +63,7 @@ pub(crate) fn run_windows(windows: Vec<WindowDescriptor>, policy: ExitPolicy) ->
     crate::window::validation::validate(&windows, policy)?;
     let _guard = RunGuard::enter()?;
     let connection = Connection::connect()?;
+    connection.watch_root();
     let mut keys = Keys::new();
     keys.set_keyboard(connection.keyboard(), false);
     let mut x = X11 {

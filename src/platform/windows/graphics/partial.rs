@@ -200,6 +200,6 @@ impl Renderer {
     /// Part des pixels redessinés par le redessin partiel depuis le début (mesure).
     pub(in crate::platform::windows) fn partial_share(&self) -> Option<f64> {
         (self.partial.offered > 0)
-            .then(|| self.partial.painted as f64 / self.partial.offered as f64)
+            .then_some(self.partial.painted as f64 / self.partial.offered as f64)
     }
 }
